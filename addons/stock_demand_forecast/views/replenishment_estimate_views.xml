@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="replenishment_estimate_table">
+        <div class="o_planning_estimate">
+            <p t-if="run and run.state in ('queued', 'running')" class="text-info mb-2">The simulation is running in the background. Reload the page in a minute.</p>
+            <p t-elif="run and run.state == 'failed'" class="text-danger mb-2">The last simulation failed: <t t-out="run.error"/></p>
+            <p t-if="not estimate or not estimate.estimated_on" class="text-muted mb-0">Not estimated yet. Click Estimate the Costs to play every method in the simulator.</p>
+            <p t-elif="estimate.reason" class="text-muted mb-0" t-out="estimate.reason"/>
+            <t t-else="">
+                <p t-if="estimate.is_outdated" class="text-warning mb-2">The settings changed since this estimate. Click Estimate the Costs to update it.</p>
+                <table class="table table-sm mb-2">
+                    <thead>
+                        <tr>
+                            <th>Method</th>
+                            <th class="text-end text-nowrap">Cost a Day</th>
+                            <th style="width: 20%"/>
+                            <th class="text-end">Storage</th>
+                            <th class="text-end">Stockouts</th>
+                            <th class="text-end" t-out="'Launches' if is_built else 'Orders'"/>
+                            <th class="text-end">Demand Served</th>
+                            <th class="text-end">Min / Max</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr t-foreach="lines" t-as="line" t-att-class="'table-active fw-bold' if line.is_current else ''">
+                            <td>
+                                <t t-out="labels[line.method]"/>
+                                <t t-if="line.agent_id"> (<t t-out="line.agent_id.algorithm.upper()"/>)</t>
+                                <span t-if="line.is_current" class="badge text-bg-primary ms-1">In Use</span>
+                                <span t-if="is_lowest(line)" class="badge text-bg-success ms-1">Lowest</span>
+                            </td>
+                            <t t-if="line.is_available">
+                                <td class="text-end text-nowrap" t-out="money(line.cost)"/>
+                                <td class="align-middle">
+                                    <div class="d-flex overflow-hidden rounded" style="height: 10px">
+                                        <div t-attf-style="flex: 0 0 {{ width(line.holding) }}%; background-color: #257de0" title="Storage"/>
+                                        <div t-attf-style="flex: 0 0 {{ width(line.stockout) }}%; background-color: #f47230" title="Stockouts"/>
+                                        <div t-attf-style="flex: 0 0 {{ width(line.ordering) }}%; background-color: #00b894" title="Orders"/>
+                                    </div>
+                                </td>
+                                <td class="text-end text-nowrap"><span style="color: #257de0">■</span> <t t-out="money(line.holding)"/></td>
+                                <td class="text-end text-nowrap"><span style="color: #f47230">■</span> <t t-out="money(line.stockout)"/></td>
+                                <td class="text-end text-nowrap"><span style="color: #00b894">■</span> <t t-out="money(line.ordering)"/></td>
+                                <td class="text-end"><t t-out="'%.1f' % (100 * line.served)"/>%</td>
+                                <td class="text-end text-nowrap" t-out="'decides each day' if line.method == 'agent' else '%.0f / %.0f' % (line.minimum, line.maximum)"/>
+                            </t>
+                            <td t-else="" colspan="7" class="text-muted fw-normal">Not available. <t t-out="line.reason"/></td>
+                        </tr>
+                    </tbody>
+                </table>
+                <p class="text-muted mb-0">
+                    <strong>An estimate of today's settings, not a proof.</strong>
+                    Every method played the same <t t-out="estimate.days"/> last days of demand, slightly shuffled, <t t-out="estimate.runs"/> times, with the same costs and
+                    <t t-if="is_built">the manufacturing delay (<t t-out="'%g' % estimate.delay_days"/> days; an order is a launch of production).</t>
+                    <t t-else="">the same delays (<t t-out="'%.1f' % estimate.delay_days"/> days on average).</t>
+                    The Min and the Max were calculated from these same sales, which flatters them. The fair comparison is in Results.
+                </p>
+            </t>
+        </div>
+    </template>
+
+    <record id="view_replenishment_estimate_line_list" model="ir.ui.view">
+        <field name="name">replenishment.estimate.line.list</field>
+        <field name="model">replenishment.estimate.line</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0" decoration-bf="is_current" decoration-muted="not is_available">
+                <field name="product_id"/>
+                <field name="method"/>
+                <field name="is_current"/>
+                <field name="is_available" column_invisible="True"/>
+                <field name="currency_id" column_invisible="True"/>
+                <field name="cost" widget="monetary" invisible="not is_available"/>
+                <field name="holding" widget="monetary" invisible="not is_available"/>
+                <field name="stockout" widget="monetary" invisible="not is_available"/>
+                <field name="ordering" widget="monetary" invisible="not is_available"/>
+                <field name="served" widget="percentage" invisible="not is_available"/>
+                <field name="minimum" optional="show" invisible="not is_available or method == 'agent'"/>
+                <field name="maximum" optional="show" invisible="not is_available or method == 'agent'"/>
+                <field name="stock" optional="hide" invisible="not is_available"/>
+                <field name="orders" optional="hide" invisible="not is_available"/>
+                <field name="reason" optional="show"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_replenishment_estimate_line_pivot" model="ir.ui.view">
+        <field name="name">replenishment.estimate.line.pivot</field>
+        <field name="model">replenishment.estimate.line</field>
+        <field name="arch" type="xml">
+            <pivot>
+                <field name="product_id" type="row"/>
+                <field name="method" type="col"/>
+                <field name="cost" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="view_replenishment_estimate_line_graph" model="ir.ui.view">
+        <field name="name">replenishment.estimate.line.graph</field>
+        <field name="model">replenishment.estimate.line</field>
+        <field name="arch" type="xml">
+            <graph type="bar" stacked="0">
+                <field name="product_id"/>
+                <field name="method"/>
+                <field name="cost" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="view_replenishment_estimate_line_search" model="ir.ui.view">
+        <field name="name">replenishment.estimate.line.search</field>
+        <field name="model">replenishment.estimate.line</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="product_id"/>
+                <filter string="In Use" name="current" domain="[('is_current', '=', True)]"/>
+                <filter string="Available" name="available" domain="[('is_available', '=', True)]"/>
+                <group>
+                    <filter string="Product" name="group_by_product" context="{'group_by': 'product_id'}"/>
+                    <filter string="Method" name="group_by_method" context="{'group_by': 'method'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_replenishment_estimate_line" model="ir.actions.act_window">
+        <field name="name">Estimated Costs</field>
+        <field name="res_model">replenishment.estimate.line</field>
+        <field name="path">estimated-costs</field>
+        <field name="view_mode">list,pivot,graph</field>
+        <field name="context">{'search_default_available': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No cost estimated yet</p>
+            <p>Select products in Decisions &gt; Products and Methods, then click Estimate the Costs: every method is played in the simulator.</p>
+        </field>
+    </record>
+
+</odoo>

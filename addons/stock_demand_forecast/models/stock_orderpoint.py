@@ -10,7 +10,9 @@ from odoo.exceptions import UserError, ValidationError
 from odoo.tools import float_round
 
 from .demand_forecast import DISPLAY_HORIZON, LIKELY_RANGE
+from .product_supplierinfo import MIN_RECEIPTS
 from .res_company import FREQUENCIES
+from ..tools import stock_levels
 from ..tools.periods import iter_periods, period_days, quantity_between
 
 _logger = logging.getLogger(__name__)
@@ -22,7 +24,7 @@ CHART_HISTORY = {'day': 60, 'week': 52, 'month': 24}
 PLANNING_SETTINGS = [
     'planning_mode', 'planning_agent_id', 'planning_policy', 'planning_shelf_life_days', 'planning_frequency',
     'planning_frequency_days', 'planning_history_months', 'planning_service_level',
-    'planning_model_id', 'planning_run_frequency',
+    'planning_use_costs', 'planning_model_id', 'planning_run_frequency',
 ]
 # Changing one of these makes the quantities obsolete.
 PLANNING_INPUTS = {
@@ -61,6 +63,13 @@ def _ceil(quantity):
     return math.ceil(float_round(quantity, precision_digits=6))
 
 
+def format_amount(amount, currency):
+    """An amount with enough decimals to be read, however small: storing a screw for a day costs
+    0.000025."""
+    digits = 2 if not amount or abs(amount) >= 0.1 else 1 - math.floor(math.log10(abs(amount)))
+    return f"{amount:.{digits}f} {currency.name}"
+
+
 class StockWarehouseOrderpoint(models.Model):
     _inherit = 'stock.warehouse.orderpoint'
 
@@ -74,7 +83,7 @@ class StockWarehouseOrderpoint(models.Model):
              "Saving the method does not run anything: click Train or Compute, or wait for the "
              "next scheduled run.")
     planning_policy = fields.Selection(
-        POLICIES, 'Storage', default='stock', required=True,
+        POLICIES, 'Type of Stock', default='stock', required=True,
         help="Kept in Stock: a minimum triggers the orders, with a safety stock.\n"
              "Short Shelf Life: for what cannot wait on a shelf, such as fresh food. There is no "
              "minimum and no reserve: each order is the demand expected for the days during "
@@ -82,7 +91,7 @@ class StockWarehouseOrderpoint(models.Model):
     planning_shelf_life_days = fields.Integer(
         'Shelf Life', help="Days during which the product can be sold after its receipt. 0 if it does not expire.")
     planning_frequency = fields.Selection(
-        [*FREQUENCIES, ('custom', 'Custom')], 'Replenish',
+        [*FREQUENCIES, ('custom', 'Custom')], 'Frequency',
         default=lambda self: self.env.company.planning_frequency, required=True,
         help="How often you want to replenish. Each replenishment covers the demand until the next one.")
     planning_frequency_days = fields.Integer('Replenish Every', default=14)
@@ -92,6 +101,19 @@ class StockWarehouseOrderpoint(models.Model):
         'Service Level', default=lambda self: self.env.company.planning_service_level, required=True,
         help="Probability of not running out of stock while waiting for a replenishment. The higher "
              "it is, the bigger the safety stock. 50% means no safety stock: just the expected demand.")
+    planning_use_costs = fields.Boolean(
+        'Use Costs and Real Delays', default=lambda self: self.env.company.planning_use_costs,
+        help="Off: the minimum uses the service level entered here, and the delay promised by the vendor.\n"
+             "On: the service level is calculated from your stockout and storage costs, and the safety "
+             "stock also covers the real delays of the vendor and their variations.")
+    planning_basis = fields.Json(
+        readonly=True, copy=False,
+        help="The service level, the delay and the costs behind the present minimum and maximum, and "
+             "the result of the original formula.")
+    planning_used_service_level = fields.Float('Service Level Used', compute='_compute_planning_used')
+    planning_used_days = fields.Float(
+        'Delay Used (Days)', compute='_compute_planning_used', digits=(16, 1),
+        help="0 for the quantities computed before this was recorded.")
     planning_model_id = fields.Many2one(
         'demand.forecast.model', 'Forecasting Model', ondelete='restrict',
         default=lambda self: self.env.company._get_default_forecast_model())
@@ -106,7 +128,7 @@ class StockWarehouseOrderpoint(models.Model):
         help="To Train: the model was never trained for this product and these settings. Click Train.\n"
              "To Compute: the settings changed since the last computation. Click Compute.")
     planning_run_frequency = fields.Selection(
-        RUN_FREQUENCIES, 'Compute', default='same', required=True,
+        RUN_FREQUENCIES, 'Recalculate', default='same', required=True,
         help="How often the quantities are computed again by themselves. The time and the days are "
              "in the settings. With a short shelf life, it is every day unless another frequency "
              "is chosen.")
@@ -127,7 +149,7 @@ class StockWarehouseOrderpoint(models.Model):
     planning_covers_until = fields.Date(
         'Covers Until', readonly=True, copy=False, help="Short shelf life: last day that the next order is for.")
     lead_demand_qty = fields.Float(
-        'Demand During Lead Time', digits='Product Unit', readonly=True, copy=False,
+        'Demand Until Receipt', digits='Product Unit', readonly=True, copy=False,
         help="Demand expected between an order and its receipt, plus one day for the scheduler to run.")
     safety_stock_qty = fields.Float(
         'Safety Stock', digits='Product Unit', readonly=True, copy=False,
@@ -141,6 +163,13 @@ class StockWarehouseOrderpoint(models.Model):
     demand_forecast_count = fields.Integer(compute='_compute_demand_forecast_count')
     planning_component_ids = fields.One2many(
         'stock.orderpoint.component', 'orderpoint_id', 'Components Needed', readonly=True, copy=False)
+
+    @api.depends('planning_basis', 'planning_service_level')
+    def _compute_planning_used(self):
+        for orderpoint in self:
+            basis = orderpoint.planning_basis or {}
+            orderpoint.planning_used_service_level = basis.get('service_level', orderpoint.planning_service_level)
+            orderpoint.planning_used_days = basis.get('days', 0)
 
     @api.depends('demand_forecast_ids')
     def _compute_demand_forecast_count(self):
@@ -258,6 +287,12 @@ class StockWarehouseOrderpoint(models.Model):
                 orderpoint.planning_status = status
             if not status and orderpoint.planning_warning:
                 orderpoint.planning_warning = False
+
+    @api.model
+    def _mark_costs_changed(self, domain):
+        """The levels calculated from the costs are to compute again when these change."""
+        self.sudo().search(
+            [*domain, ('planning_use_costs', '=', True), ('planning_mode', 'in', COMPUTED_MODES)])._mark_to_compute()
 
     def unlink(self):
         # The rules suggested by the replenishment report are deleted once nothing is left to
@@ -451,10 +486,81 @@ class StockWarehouseOrderpoint(models.Model):
         days = self._get_planning_days()
         return 'day' if days < 7 else 'week' if days < 28 else 'month'
 
-    def _get_protection_days(self):
-        """Days until an order is received. The scheduler runs once a day."""
+    def _uses_costs(self):
+        """Whether the levels come from the costs and the real delays. A short shelf life has no
+        safety stock to calculate."""
         self.ensure_one()
-        return math.ceil(self.lead_days) + 1
+        return self.planning_use_costs and self.planning_mode in COMPUTED_MODES and not self._is_fresh()
+
+    def _get_protection_days(self, use_costs=None):
+        """Days until an order is received. The scheduler runs once a day.
+
+        :param use_costs: with the real delays rather than the promised ones, as the rule by default
+        """
+        self.ensure_one()
+        use_costs = self._uses_costs() if use_costs is None else use_costs
+        days = self._get_supply()['mean_days'] if use_costs else self.lead_days
+        return _ceil(days) + 1
+
+    def _get_supply(self):
+        """How the product is obtained, and how long it really takes.
+
+        :return: `kind`: 'buy', 'manufacture' or 'other'; `vendor`: its name; `min_quantity` that
+            can be ordered; `mean_days` and `deviation_days` of the delay; `source`: 'observed' when
+            they come from the receipts, 'configured' otherwise; `promised_days`; `receipt_count`
+        """
+        self.ensure_one()
+        company = self.company_id
+        product = self.product_id.with_company(company)
+        actions = set(self.rule_ids.mapped('action'))
+        vendor, lead_time = (None, None) if 'manufacture' in actions else product._get_vendor_data(company, self)
+        if not vendor:
+            is_built = 'manufacture' in actions or ('buy' not in actions and product.sudo().bom_ids)
+            return {
+                'kind': 'manufacture' if is_built else 'other',
+                'vendor': None, 'min_quantity': 0.0, 'source': 'configured', 'receipt_count': 0,
+                'promised_days': self.lead_days, 'mean_days': self.lead_days, 'deviation_days': 0.0,
+            }
+        # What the route adds to the delay of the vendor is kept as it is.
+        delays = self.sudo().rule_ids._get_lead_days(
+            product, bypass_delay_description=True, **self._get_lead_days_values())[0]
+        other_days = self.lead_days - delays['purchase_delay']
+        return {
+            'kind': 'buy',
+            'vendor': vendor['name'],
+            'min_quantity': vendor['min_quantity'],
+            'source': lead_time['source'],
+            'receipt_count': lead_time['receipt_count'],
+            'promised_days': lead_time['configured_days'],
+            'vendor_days': lead_time['mean_days'],
+            'mean_days': other_days + lead_time['mean_days'],
+            'deviation_days': lead_time['deviation_days'],
+        }
+
+    @api.model
+    def _get_virtual(self, product, warehouse, rule, mode, use_costs=False):
+        """A rule that only exists in memory, with the settings of `rule`, possibly empty, and
+        another method: what it would calculate is known without changing anything."""
+        vals = {
+            'product_id': product.id,
+            'warehouse_id': warehouse.id,
+            'location_id': warehouse.lot_stock_id.id,
+            'company_id': warehouse.company_id.id,
+        }
+        if rule:
+            names = ('location_id', 'route_id', 'bom_id', 'supplier_id')
+            vals.update(rule._get_planning_settings(), **rule._convert_to_write({name: rule[name] for name in names}))
+        return self.new({**vals, 'planning_mode': mode, 'planning_use_costs': use_costs})
+
+    def _get_costs(self):
+        """The costs of the product, in the currency of the company."""
+        self.ensure_one()
+        product = self.product_id.with_company(self.company_id).sudo()
+        return {
+            'stockout': product.planning_stockout_cost,
+            'holding': product.planning_holding_day_cost,
+            'order': product.planning_order_cost,
+        }
 
     def _round_up(self, quantity):
         return _ceil(quantity)
@@ -492,7 +598,7 @@ class StockWarehouseOrderpoint(models.Model):
         """The settings that a stock policy is learnt for."""
         self.ensure_one()
         return {
-            'protection_days': self._get_protection_days(),
+            'protection_days': self._get_protection_days(use_costs=False),
             'cycle_days': self._get_planning_days(),
             'service_level': self.planning_service_level,
         }
@@ -500,7 +606,8 @@ class StockWarehouseOrderpoint(models.Model):
     def _can_use_policy(self, forecast):
         """Whether a stock policy learnt on the sales of `forecast` applies to this rule."""
         self.ensure_one()
-        return not self._is_fresh() and list(self._get_sold_sources()) == [forecast.product_id] \
+        return not self._is_fresh() and not self._uses_costs() \
+            and list(self._get_sold_sources()) == [forecast.product_id] \
             and forecast.product_id == self.product_id
 
     def _update_stock_levels(self):
@@ -523,17 +630,11 @@ class StockWarehouseOrderpoint(models.Model):
                 },
                 'planning_covers_from': False,
                 'planning_covers_until': False,
+                'planning_basis': False,
                 'demand_forecast_ids': [fields.Command.set(profile['forecasts'].ids)],
             }
-            levels = {}
+            levels = orderpoint._get_levels(profile)
             if profile['history']:
-                if orderpoint._is_fresh():
-                    levels = orderpoint._get_fresh_levels(profile)
-                else:
-                    hook = orderpoint.planning_mode == 'forecast' and \
-                        orderpoint.planning_model_id._get_hook('stock_levels')
-                    levels = hook(orderpoint, profile) if hook else orderpoint._get_stock_levels(profile)
-                    levels = orderpoint._limit_to_shelf_life(profile, levels)
                 # Keep the native replenishment information consistent with the levels.
                 vals.update(min_max_based_on='custom', min_max_based_on_factor=100)
             note = levels.pop('note', False)
@@ -542,6 +643,27 @@ class StockWarehouseOrderpoint(models.Model):
             orderpoint.write(vals)
             orderpoint.planning_explanation = orderpoint._get_planning_explanation(profile, note)
             orderpoint._update_planning_components()
+
+    def _get_levels(self, profile):
+        """The values of the stock level fields, with the method of the rule: empty without any sales."""
+        self.ensure_one()
+        if not profile['history']:
+            return {}
+        if self._is_fresh():
+            return self._get_fresh_levels(profile)
+        hook = self.planning_mode == 'forecast' and self.planning_model_id._get_hook('stock_levels')
+        levels = hook(self, profile) if hook else self._get_stock_levels(profile)
+        levels = self._limit_to_shelf_life(profile, levels)
+        if self._uses_costs():
+            usual = self._limit_to_shelf_life(profile, self._get_stock_levels(profile, use_costs=False))
+            levels['planning_basis']['original'] = {
+                'service_level': usual['planning_basis']['service_level'],
+                'days': usual['planning_basis']['days'],
+                'safety_stock': usual['safety_stock_qty'],
+                'min': usual['product_min_qty'],
+                'max': usual['product_max_qty'],
+            }
+        return levels
 
     def _get_demand_profile(self, min_horizon_days=0):
         """Gather the demand for the product, including the demand for what is built from it.
@@ -558,10 +680,12 @@ class StockWarehouseOrderpoint(models.Model):
         grain = self._get_planning_grain()
         protection_days = self._get_protection_days()
         cycle_days = self._get_planning_days()
+        # The original formula is calculated too, to tell what changed.
+        longest_days = max(protection_days, self._get_protection_days(use_costs=False))
         # A week of margin: the orders of the products with a short shelf life follow the
         # prediction from day to day, even when it is not computed every day.
         horizon = max(
-            today + timedelta(days=max(protection_days + cycle_days + 7, min_horizon_days)),
+            today + timedelta(days=max(longest_days + cycle_days + 7, min_horizon_days)),
             today + DISPLAY_HORIZON[grain])
         future_periods = list(iter_periods(today, horizon, grain))
 
@@ -610,20 +734,43 @@ class StockWarehouseOrderpoint(models.Model):
             'warning': ' '.join(warnings),
         }
 
-    def _get_stock_levels(self, profile):
+    def _get_stock_levels(self, profile, use_costs=None):
         """Return the values of the stock level fields for a demand profile.
 
         Min covers the demand until an order placed tomorrow is received, plus the safety stock.
         Max adds the demand until the next replenishment.
+
+        :param use_costs: calculate the service level from the costs, and cover the real delays, as
+            the rule by default. Otherwise: the service level entered, and the promised delay.
         """
         self.ensure_one()
+        use_costs = self._uses_costs() if use_costs is None else use_costs
+        days = self._get_protection_days(use_costs)
         grain = profile['grain']
-        order_date = profile['today'] + timedelta(days=profile['protection_days'])
+        order_date = profile['today'] + timedelta(days=days)
         next_date = order_date + timedelta(days=profile['cycle_days'])
         lead_demand = quantity_between(profile['future'], grain, profile['today'], order_date)
         cycle_demand = quantity_between(profile['future'], grain, order_date, next_date)
-        safety_stock = NormalDist().inv_cdf(self.planning_service_level) \
-            * self._get_daily_deviation(profile) * math.sqrt(profile['protection_days'])
+        deviation = self._get_daily_deviation(profile)
+        basis = {'service_level': self.planning_service_level, 'days': days}
+        delays = {}
+        if use_costs:
+            supply, costs = self._get_supply(), self._get_costs()
+            delays = {
+                'daily_demand': lead_demand / days,
+                'delay_deviation': supply['deviation_days'],
+            }
+            quantity = max(cycle_demand, supply['min_quantity'])
+            service_level, wanted = stock_levels.get_service_level(
+                costs['stockout'], costs['holding'], cycle_demand / profile['cycle_days'], quantity)
+            basis.update(
+                costs=costs, supply=supply, order_quantity=quantity, wanted_service_level=wanted,
+                # Without any cost, they say nothing: what was entered is kept.
+                service_level=service_level or self.planning_service_level)
+        safety_stock = stock_levels.get_safety_stock(basis['service_level'], days, deviation, **delays)
+        if use_costs:
+            basis['safety_stock_demand_only'] = stock_levels.get_safety_stock(
+                basis['service_level'], days, deviation)
 
         min_qty = _ceil(lead_demand + safety_stock)
         return {
@@ -633,6 +780,7 @@ class StockWarehouseOrderpoint(models.Model):
             'daily_demand': (lead_demand + cycle_demand) / (next_date - profile['today']).days,
             'product_min_qty': min_qty,
             'product_max_qty': _ceil(min_qty + cycle_demand),
+            'planning_basis': basis,
         }
 
     def _get_daily_deviation(self, profile):
@@ -839,7 +987,8 @@ class StockWarehouseOrderpoint(models.Model):
         if not profile['history']:
             return profile['warning']
         uom = self.uom_id.name
-        service = self.planning_service_level * 100
+        basis = self.planning_basis or {}
+        service = basis.get('service_level', self.planning_service_level) * 100
         if self.planning_mode == 'history':
             method = _("the average of its sales over the last %s months", self.planning_history_months)
         else:
@@ -873,11 +1022,13 @@ class StockWarehouseOrderpoint(models.Model):
         else:
             if note:
                 paragraphs.append(note)
+            if basis.get('costs'):
+                paragraphs += self._explain_costs_and_delays(basis)
             paragraphs += [
                 _("Min = %(low)s. During the %(days)s day(s) until an order is received, %(lead).1f "
                   "%(uom)s are expected to be sold. The safety stock is %(safety).1f, for a service "
                   "level of %(service).1f%%.",
-                  low=f"{self.product_min_qty:g}", days=profile['protection_days'],
+                  low=f"{self.product_min_qty:g}", days=basis.get('days', profile['protection_days']),
                   lead=self.lead_demand_qty, uom=uom, safety=self.safety_stock_qty, service=service),
                 _("Max = %(high)s. It adds the %(cycle).1f %(uom)s expected to be sold until the next "
                   "replenishment, %(days)s day(s) later.",
@@ -894,6 +1045,71 @@ class StockWarehouseOrderpoint(models.Model):
                 "Why this demand is predicted is told by the trained models (demand_forecast): %s.",
                 ', '.join(f"{forecast.product_id.display_name} (id {forecast.id})" for forecast in profile['forecasts'])))
         return '\n\n'.join(paragraphs)
+
+    def _explain_costs_and_delays(self, basis):
+        """Tell which costs and delays were used, and what they changed."""
+        self.ensure_one()
+        currency, uom = self.company_id.currency_id, self.uom_id.name
+        costs, supply, original = basis['costs'], basis['supply'], basis.get('original')
+        if supply['kind'] == 'buy' and supply['source'] == 'observed':
+            delay = _(
+                "%(vendor)s promises %(promised)s day(s). Its last %(count)s receipts took %(mean).1f days "
+                "on average, and usually %(deviation).1f days more or less than that.",
+                vendor=supply['vendor'], promised=supply['promised_days'], count=supply['receipt_count'],
+                mean=supply['vendor_days'], deviation=supply['deviation_days'])
+        elif supply['kind'] == 'buy':
+            delay = _(
+                "%(vendor)s has only %(count)s known receipt(s), and %(needed)s are needed to measure its real "
+                "delay: the %(promised)s day(s) it promises are used.",
+                vendor=supply['vendor'], count=supply['receipt_count'], needed=MIN_RECEIPTS,
+                promised=supply['promised_days'])
+        elif supply['kind'] == 'manufacture':
+            delay = _(
+                "The product is manufactured: its manufacturing delay of %g day(s) is used, as there is no "
+                "vendor to measure.", supply['mean_days'])
+        else:
+            delay = _("The product has no vendor: the delay of its route, %g day(s), is used.", supply['mean_days'])
+        wanted, service = basis['wanted_service_level'], basis['service_level']
+        cost = _(
+            "A missing unit costs %(missing)s, and keeping a unit for a day costs %(keeping)s. Each order is for "
+            "about %(quantity).0f %(uom)s.",
+            missing=format_amount(costs['stockout'], currency), keeping=format_amount(costs['holding'], currency),
+            quantity=basis['order_quantity'], uom=uom)
+        if wanted is None:
+            cost += ' ' + _(
+                "Without costs or demand to compare, the service level entered, %.1f%%, is kept.", service * 100)
+        else:
+            cost += ' ' + _(
+                "Comparing the two gives a service level of %.1f%%: the share of the replenishments that should "
+                "arrive before the stock runs out.", service * 100)
+            if wanted > service:
+                cost += ' ' + _(
+                    "The costs would justify even more, but this is the highest level accepted.")
+            elif wanted < service:
+                cost += ' ' + _(
+                    "The costs would justify even less, but this is the lowest level accepted.")
+        cost += ' ' + _(
+            "The cost per order, %s, does not count here: how often to order is the frequency you chose.",
+            format_amount(costs['order'], currency))
+        paragraphs = [
+            _("Real delay used: %s", delay) + ' ' + _(
+                "Rounded up, and with one day for the daily check of the stock, the calculation counts %s days.", basis['days']),
+            _("Costs used: %s", cost),
+        ]
+        extra = self.safety_stock_qty - basis['safety_stock_demand_only']
+        if supply['deviation_days'] and self.uom_id.compare(extra, 0) > 0:
+            paragraphs.append(_(
+                "Late deliveries covered: the safety stock would be %(without).1f %(uom)s if the vendor always "
+                "took the same time. Its irregular delays add %(extra).1f.",
+                without=basis['safety_stock_demand_only'], extra=extra, uom=uom))
+        if original:
+            paragraphs.append(_(
+                "What changed: the original formula, with the delay promised (%(days)s days with the daily check) "
+                "and the service level entered (%(service).1f%%), would give Min %(old_min)g and Max %(old_max)g. "
+                "With your costs and the real delays: Min %(new_min)g and Max %(new_max)g.",
+                days=original['days'], service=original['service_level'] * 100, old_min=original['min'],
+                old_max=original['max'], new_min=self.product_min_qty, new_max=self.product_max_qty))
+        return paragraphs
 
     def _get_planning_chart(self, profile):
         grain = profile['grain']

@@ -10,6 +10,8 @@ class ResConfigSettings(models.TransientModel):
         related='company_id.planning_service_level', readonly=False)
     planning_model_id = fields.Many2one(
         related='company_id.planning_model_id', readonly=False)
+    planning_use_costs = fields.Boolean(
+        related='company_id.planning_use_costs', readonly=False)
     planning_run_hour = fields.Selection(
         related='company_id.planning_run_hour', readonly=False, required=True)
     planning_run_weekday = fields.Selection(

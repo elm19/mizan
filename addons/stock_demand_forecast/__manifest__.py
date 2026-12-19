@@ -1,9 +1,9 @@
 {
     'name': 'Demand Planning',
-    'version': '1.5.0',
+    'version': '1.9.0',
     'category': 'Supply Chain/Inventory',
     'sequence': 26,
-    'summary': 'Choose how each product is replenished: manually, from its sales, with trained demand models, or by reinforcement learning',
+    'summary': 'How much should I order, and what will it cost me? Four methods, from manual to reinforcement learning',
     'depends': ['sale_stock', 'mrp', 'purchase_stock'],
     'data': [
         'security/ir.access.csv',
@@ -11,7 +11,6 @@
         'data/ir_cron_data.xml',
         'data/ir_default_data.xml',
         'data/replenishment_agent_cron.xml',
-        'views/demand_planning_menus.xml',
         'wizard/demand_forecast_train_views.xml',
         'views/demand_forecast_views.xml',
         'views/demand_dashboard_views.xml',
@@ -22,8 +21,12 @@
         'views/replenishment_agent_views.xml',
         'views/replenishment_decision_views.xml',
         'views/replenishment_evaluation_views.xml',
+        'views/replenishment_estimate_views.xml',
         'views/res_config_settings_views.xml',
+        'views/planning_flow_templates.xml',
+        'views/demand_overview_views.xml',
         'wizard/stock_replenishment_info_views.xml',
+        'views/demand_planning_menus.xml',  # last: it needs the actions
     ],
     'assets': {
         'web.assets_backend': [

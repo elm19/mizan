@@ -272,6 +272,4 @@
         </field>
     </record>
 
-    <menuitem id="menu_demand_forecast" action="action_demand_forecast" parent="menu_demand_planning_models" sequence="10"/>
-    <menuitem id="menu_demand_forecast_training" action="action_demand_forecast_training" parent="menu_demand_planning_models" sequence="30"/>
 </odoo>

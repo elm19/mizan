@@ -6,9 +6,11 @@ to its maximum, whatever the quantity.
 """
 import numpy as np
 
-from .environment import ReplenishmentEnv
+from .environment import STATE, ReplenishmentEnv
 
 COSTS = ('holding', 'stockout', 'ordering')
+# What changes in the state when the stock is empty and nothing is on order: the first values.
+STOCK_VALUES = STATE.index('cover') + 1
 
 
 def min_max_policy(low, high, min_quantity=0):
@@ -18,6 +20,18 @@ def min_max_policy(low, high, min_quantity=0):
             max(high - position, min_quantity) if (position := env.position) <= low else 0
             for env in envs
         ]
+    return decide
+
+
+def scheduled_min_max_policy(schedule, min_quantity=0):
+    """A Min-Max whose levels change with time.
+
+    :param schedule: a list of `[first day of the dataset, [low, high]]`, from the oldest
+    """
+    def decide(envs, observations):
+        today = envs[0].day  # they all play the same day
+        levels = next(levels for day, levels in reversed(schedule) if day <= today)
+        return min_max_policy(*levels, min_quantity)(envs, observations)
     return decide
 
 
@@ -33,6 +47,22 @@ def agent_policy(model):
     def decide(envs, observations):
         actions, _state = model.predict(np.stack(observations), deterministic=True)
         return [env.quantities[action] for env, action in zip(envs, actions)]
+    return decide
+
+
+def supervised_agent_policy(model, levels, min_quantity=0):
+    """An agent as Odoo uses it: on the days when it would order nothing even with an empty stock, the
+    Min-Max tuned with it decides instead. See `orders_when_empty`."""
+    decide_alone, replace = agent_policy(model), min_max_policy(*levels, min_quantity)
+
+    def decide(envs, observations):
+        empty = np.stack(observations)
+        empty[:, :STOCK_VALUES] = 0
+        actions, _state = model.predict(empty, deterministic=True)
+        wishes, replacements = decide_alone(envs, observations), replace(envs, observations)
+        return [
+            replacement if action == 0 else wish
+            for action, wish, replacement in zip(actions, wishes, replacements)]
     return decide
 
 
@@ -136,7 +166,7 @@ STATIC_POLICIES = {
 }
 
 
-def tune_static(dataset, kind, runs=40, seed=5000, episode_days=180, rounds=3):
+def tune_static(dataset, kind, runs=40, seed=5000, episode_days=180, rounds=3, **env_options):
     """The best levels of a static policy, on the training period and in the simulator of the agents.
 
     Both policies get the same search: a wide grid, then finer and finer ones around the best,
@@ -154,7 +184,7 @@ def tune_static(dataset, kind, runs=40, seed=5000, episode_days=180, rounds=3):
         if levels not in results:
             policy = make(*levels, dataset['min_quantity'])
             results[levels] = evaluate(
-                dataset, policy, 'training', runs, seed, episode_days=episode_days)['cost']
+                dataset, policy, 'training', runs, seed, episode_days=episode_days, **env_options)['cost']
 
     step, ratio = 0.5 * unit, 1.5
     for low in np.arange(0, 5.01, 0.5) * unit:

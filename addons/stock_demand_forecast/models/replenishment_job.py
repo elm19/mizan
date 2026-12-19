@@ -19,7 +19,7 @@ from ..tools.replenishment_dataset import NotEnoughData
 _logger = logging.getLogger(__name__)
 
 ADDON_PATH = Path(__file__).resolve().parents[1]
-JOB_MODELS = ['replenishment.agent', 'replenishment.evaluation']
+JOB_MODELS = ['replenishment.agent', 'replenishment.evaluation', 'replenishment.estimate.run']
 BUSY = ('queued', 'running')
 # Each one takes a core and about 400 MB of memory.
 DEFAULT_PROCESSES = 3

@@ -7,7 +7,4 @@
         <field name="path">demand-forecast</field>
     </record>
 
-    <menuitem id="menu_demand_analysis" name="Analysis" parent="menu_demand_planning_root" sequence="30"/>
-    <menuitem id="menu_demand_dashboard" action="action_demand_dashboard" parent="menu_demand_analysis" sequence="10"/>
-    <menuitem id="menu_demand_forecast_line" name="Figures per Period" action="action_demand_forecast_line" parent="menu_demand_analysis" sequence="20"/>
 </odoo>

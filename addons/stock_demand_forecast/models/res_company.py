@@ -21,6 +21,11 @@ class ResCompany(models.Model):
         FREQUENCIES, 'Replenishment Frequency', default='month', required=True)
     planning_service_level = fields.Float('Service Level', default=0.95, required=True)
     planning_model_id = fields.Many2one('demand.forecast.model', 'Default Forecasting Model')
+    planning_use_costs = fields.Boolean(
+        'Use Costs and Real Delays',
+        help="Default of the products that get the Sales History or the Demand Forecast method from now "
+             "on: their service level is calculated from the costs, and their safety stock covers the real "
+             "delays of the vendors. The products that already have a method do not change.")
 
     planning_run_hour = fields.Selection(
         [(str(hour), f'{hour:02}:00') for hour in range(24)], 'Run At', default='2', required=True,
@@ -84,12 +89,18 @@ class ResCompany(models.Model):
             if value < 0:
                 raise ValidationError(_("The storage, stockout and order costs cannot be negative."))
             self.env['ir.default'].sudo().set('product.product', name, value, company_id=company.id)
+            self.env['stock.warehouse.orderpoint']._mark_costs_changed([('company_id', '=', company.id)])
 
     def _get_default_forecast_model(self):
         return self.planning_model_id or self.env['demand.forecast.model'].search([], limit=1)
 
     def _get_planning_today(self):
-        """The date for the company, whoever (or whichever cron) is asking."""
+        """The date for the company, whoever (or whichever cron) is asking.
+
+        `planning_today`, in the context, replaces it: what would have been calculated on that day,
+        from what was known then."""
+        if day := self.env.context.get('planning_today'):
+            return fields.Date.to_date(day)
         return fields.Date.context_today(self.with_context(tz=self.partner_id.tz or 'UTC'))
 
     def _get_planning_date(self, value):

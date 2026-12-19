@@ -18,6 +18,7 @@ RULE_FIELDS = {
     'planning_frequency_days': 'planning_frequency_days',
     'planning_history_months': 'planning_history_months',
     'planning_service_level': 'planning_service_level',
+    'planning_use_costs': 'planning_use_costs',
     'planning_model_id': 'planning_model_id',
     'planning_run_frequency': 'planning_run_frequency',
     'planning_trigger': 'trigger',
@@ -51,7 +52,7 @@ class ProductProduct(models.Model):
              "Saving the method does not run anything: click Train or Compute, or wait for the "
              "next scheduled run. The method applies until you change it.")
     planning_policy = fields.Selection(
-        POLICIES, 'Storage', compute='_compute_planning', readonly=False,
+        POLICIES, 'Type of Stock', compute='_compute_planning', readonly=False,
         help="Kept in Stock: a minimum triggers the orders, with a safety stock.\n"
              "Short Shelf Life: for what cannot wait on a shelf, such as fresh food. There is no "
              "minimum and no reserve: each order is the demand expected for the days during "
@@ -68,6 +69,12 @@ class ProductProduct(models.Model):
         'Service Level', compute='_compute_planning', readonly=False,
         help="Probability of not running out of stock while waiting for a replenishment. "
              "50% means no safety stock: just the expected demand.")
+    planning_use_costs = fields.Boolean(
+        'Use Costs and Real Delays', compute='_compute_planning', readonly=False,
+        help="Off: the minimum uses the service level entered here, and the delay promised by the vendor.\n"
+             "On: the service level is calculated from your stockout and storage costs, and the safety "
+             "stock also covers the real delays of the vendor and their variations.")
+    planning_used_service_level = fields.Float('Service Level Used', compute='_compute_planning')
     planning_model_id = fields.Many2one(
         'demand.forecast.model', 'Forecasting Model', compute='_compute_planning', readonly=False)
     planning_agent_id = fields.Many2one(
@@ -85,7 +92,7 @@ class ProductProduct(models.Model):
     planning_to_order = fields.Float('To Order', digits='Product Unit', compute='_compute_planning')
     planning_status = fields.Selection(STATUSES, 'Status', compute='_compute_planning')
     planning_run_frequency = fields.Selection(
-        RUN_FREQUENCIES, 'Compute', compute='_compute_planning', readonly=False,
+        RUN_FREQUENCIES, 'Recalculate', compute='_compute_planning', readonly=False,
         help="How often the quantities are computed again by themselves. The time and the days are "
              "in the settings.")
     planning_next_run = fields.Datetime('Next Scheduled Run', compute='_compute_planning')
@@ -122,7 +129,7 @@ class ProductProduct(models.Model):
             for name, rule_name in RULE_FIELDS.items():
                 product[name] = rule[rule_name]
             product.planning_to_order = sum(rules.get(product._origin, rule).mapped('qty_to_order'))
-            for name in ('planning_updated_on', 'planning_status', 'planning_next_run', 'planning_covers_from',
+            for name in ('planning_updated_on', 'planning_status', 'planning_used_service_level', 'planning_next_run', 'planning_covers_from',
                          'planning_covers_until', 'planning_explanation', 'planning_decision_id'):
                 product[name] = rule[name]
             product.planning_warning = rule.planning_mode != 'manual' and rule.planning_warning
@@ -139,6 +146,7 @@ class ProductProduct(models.Model):
                 product.planning_frequency_days = 14
                 product.planning_history_months = 12
                 product.planning_service_level = company.planning_service_level
+                product.planning_use_costs = company.planning_use_costs
                 product.planning_model_id = company._get_default_forecast_model()
                 product.planning_trigger = 'manual'
                 product.planning_run_frequency = 'same'

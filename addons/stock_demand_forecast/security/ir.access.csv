@@ -25,3 +25,9 @@ replenishment_evaluation_line_comp_rule,Replenishment evaluation result multi-co
 access_replenishment_decision_user,replenishment.decision user,replenishment.decision,stock.group_stock_user,r,
 access_replenishment_decision_purchase,replenishment.decision purchase user,replenishment.decision,purchase.group_purchase_user,r,
 replenishment_decision_comp_rule,Replenishment decision multi-company,replenishment.decision,,crud,"[('company_id', 'in', company_ids)]"
+access_replenishment_estimate_user,replenishment.estimate user,replenishment.estimate,stock.group_stock_user,r,
+access_replenishment_estimate_line_user,replenishment.estimate.line user,replenishment.estimate.line,stock.group_stock_user,r,
+access_replenishment_estimate_run_user,replenishment.estimate.run user,replenishment.estimate.run,stock.group_stock_user,r,
+replenishment_estimate_comp_rule,Replenishment estimate multi-company,replenishment.estimate,,crud,"[('company_id', 'in', company_ids)]"
+replenishment_estimate_line_comp_rule,Replenishment estimate line multi-company,replenishment.estimate.line,,crud,"[('company_id', 'in', company_ids)]"
+replenishment_estimate_run_comp_rule,Replenishment estimate run multi-company,replenishment.estimate.run,,crud,"[('company_id', 'in', company_ids)]"

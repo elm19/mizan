@@ -1,0 +1,43 @@
+.o_demand_overview {
+    .o_overview_steps {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 1.5rem;
+
+        @include media-breakpoint-down(lg) {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    .o_overview_step {
+        position: relative;
+
+        // The arrow to the next step.
+        &:not(:last-child)::after {
+            content: "→";
+            position: absolute;
+            top: 50%;
+            right: -1.3rem;
+            transform: translateY(-50%);
+            color: $text-muted;
+            font-size: 1.1rem;
+
+            @include media-breakpoint-down(lg) {
+                content: none;
+            }
+        }
+    }
+}
+
+.o_planning_step {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 50%;
+    background-color: $o-action;
+    color: $white;
+    font-weight: 600;
+}

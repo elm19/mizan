@@ -184,7 +184,7 @@
     </record>
 
     <record id="action_replenishment_agent" model="ir.actions.act_window">
-        <field name="name">Replenishment Agents</field>
+        <field name="name">Agents</field>
         <field name="res_model">replenishment.agent</field>
         <field name="path">replenishment-agents</field>
         <field name="view_mode">list,form</field>
@@ -194,5 +194,4 @@
         </field>
     </record>
 
-    <menuitem id="menu_replenishment_agent" action="action_replenishment_agent" parent="menu_demand_purchasing" sequence="30"/>
 </odoo>

@@ -1,6 +1,5 @@
 from collections import defaultdict
 from datetime import datetime, time, timedelta
-from zoneinfo import ZoneInfo
 
 from dateutil.relativedelta import relativedelta
 
@@ -53,7 +52,7 @@ class ProductProduct(models.Model):
         :rtype: dict[product.product, list[tuple[date, float]]]
         """
         tz = warehouse.company_id.partner_id.tz or 'UTC'
-        today = datetime.now(ZoneInfo(tz)).date()
+        today = warehouse.with_env(self.env).company_id._get_planning_today()
         end = period_start(today, grain)
         start = period_start(end - relativedelta(months=months), grain)
         report = self.env['sale.report'].sudo().with_context(tz=tz)

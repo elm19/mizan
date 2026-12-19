@@ -13,9 +13,10 @@
             </xpath>
             <field name="product_min_qty" position="before">
                 <field name="planning_mode" optional="show" width="125"/>
-                <field name="planning_frequency" string="Frequency" optional="show" width="80" invisible="planning_mode not in ('history', 'forecast')"/>
+                <field name="planning_frequency" optional="show" width="80" invisible="planning_mode not in ('history', 'forecast')"/>
                 <field name="planning_model_id" optional="hide" options="{'no_create': True}" invisible="planning_mode != 'forecast'" required="planning_mode == 'forecast'"/>
                 <field name="planning_agent_id" optional="hide" options="{'no_create': True}" invisible="planning_mode != 'agent'"/>
+                <field name="planning_use_costs" optional="hide" invisible="planning_mode not in ('history', 'forecast')"/>
                 <field name="planning_policy" optional="hide" invisible="planning_mode not in ('history', 'forecast')"/>
                 <field name="planning_status" optional="show" width="105" widget="badge" decoration-success="planning_status == 'ready'" decoration-warning="planning_status in ('to_train', 'to_compute')" decoration-danger="planning_status == 'failed'" invisible="not planning_status"/>
                 <button name="action_train_planning" type="object" string="Train" icon="school" invisible="planning_status != 'to_train'"/>
@@ -95,8 +96,10 @@
                 <attribute name="invisible">planning_mode == 'agent' or (planning_mode != 'manual' and planning_policy == 'fresh')</attribute>
             </xpath>
             <xpath expr="//sheet/group" position="after">
+                <separator string="How It Is Replenished"/>
+                <field name="planning_flow" nolabel="1" class="w-100" invisible="not id"/>
                 <group>
-                    <group string="Replenishment Planning" name="planning">
+                    <group string="Settings" name="planning">
                         <field name="planning_mode" widget="radio"/>
                         <field name="planning_agent_id" options="{'no_create': True}" invisible="planning_mode != 'agent'" required="planning_mode == 'agent'"/>
                         <field name="planning_decision_id" invisible="planning_mode != 'agent' or not planning_decision_id"/>
@@ -116,13 +119,15 @@
                         <div class="o_row" invisible="planning_mode not in ('history', 'forecast')">
                             <field name="planning_shelf_life_days" class="oe_inline"/> days<span class="text-muted ms-2" invisible="planning_shelf_life_days">(0: does not expire)</span>
                         </div>
-                        <field name="planning_service_level" widget="percentage" invisible="planning_mode not in ('history', 'forecast')"/>
+                        <field name="planning_use_costs" invisible="planning_mode not in ('history', 'forecast') or planning_policy == 'fresh'"/>
+                        <field name="planning_service_level" widget="percentage" invisible="planning_mode not in ('history', 'forecast') or (planning_use_costs and planning_policy != 'fresh')"/>
+                        <field name="planning_used_service_level" widget="percentage" invisible="planning_mode not in ('history', 'forecast') or not planning_use_costs or planning_policy == 'fresh' or not planning_used_service_level"/>
                         <field name="trigger" string="Orders" invisible="planning_mode == 'agent'"/>
                     </group>
                     <group string="Computed Quantities" name="planning_levels" invisible="planning_mode not in ('history', 'forecast') or not planning_updated_on">
                         <label for="lead_demand_qty" invisible="planning_policy == 'fresh'"/>
                         <div invisible="planning_policy == 'fresh'">
-                            <field name="lead_demand_qty" class="oe_inline"/> over <field name="lead_days" class="oe_inline"/> days
+                            <field name="lead_demand_qty" class="oe_inline"/> <span invisible="not planning_used_days">over <field name="planning_used_days" class="oe_inline"/> days</span>
                         </div>
                         <label for="planning_covers_from" string="Next Order for the Sales" invisible="not planning_covers_from"/>
                         <div class="o_row" invisible="not planning_covers_from">
@@ -182,6 +187,7 @@
                 <filter string="Based on Sales History" name="filter_planning_history" domain="[('planning_mode', '=', 'history')]"/>
                 <filter string="Based on Demand Forecast" name="filter_planning_forecast" domain="[('planning_mode', '=', 'forecast')]"/>
                 <filter string="Decided by an Agent" name="filter_planning_agent" domain="[('planning_mode', '=', 'agent')]"/>
+                <filter string="With Costs and Real Delays" name="filter_planning_use_costs" domain="[('planning_use_costs', '=', True), ('planning_mode', 'in', ('history', 'forecast'))]"/>
                 <filter string="To Train or Compute" name="filter_planning_status" domain="[('planning_status', 'in', ('to_train', 'to_compute', 'failed'))]"/>
                 <separator/>
             </filter>

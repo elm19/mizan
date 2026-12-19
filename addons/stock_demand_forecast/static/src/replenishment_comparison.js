@@ -134,22 +134,28 @@ export class ReplenishmentComparison extends Component {
         this.formatWholeMoney = this.formatWholeMoney.bind(this);
         this.formatRate = this.formatRate.bind(this);
         this.state = proxy({ data: { products: [], rows: [] }, version: 0 });
-        const productId = this.props.state?.productId || false;
-        onWillStart(() => this.load({ productId }));
+        const { productId = false, monthly = false } = this.props.state || {};
+        onWillStart(() => this.load({ productId, monthly }));
     }
 
     get data() {
         return this.state.data;
     }
 
-    async load({ productId = this.data.product_id, scenario = this.data.scenario || "holdout" } = {}) {
+    /** @param monthly the additional comparison, rather than the first evaluation */
+    async load({
+        productId = this.data.product_id,
+        scenario = this.data.scenario || "holdout",
+        monthly = this.data.is_monthly || false,
+    } = {}) {
         this.state.data = await this.orm.call("replenishment.evaluation", "get_comparison_data", [
             productId || false,
             scenario,
+            monthly,
         ]);
         this.state.version++;
         if (this.props.updateActionState) {
-            this.props.updateActionState({ productId: this.data.product_id });
+            this.props.updateActionState({ productId: this.data.product_id, monthly });
         }
     }
 
@@ -271,8 +277,21 @@ export class ReplenishmentComparison extends Component {
         return { better: "↓", worse: "↑", equal: "≈" }[verdict] || "";
     }
 
+    get recommendations() {
+        return this.data.by_product.filter(
+            ({ id, recommended }) => recommended && (!this.data.product_id || id === this.data.product_id)
+        );
+    }
+
+    async compareMonthly() {
+        await this.orm.call("replenishment.evaluation", "action_compare_monthly", []);
+        await this.load();
+    }
+
     openFigures() {
-        this.action.doAction("stock_demand_forecast.action_replenishment_evaluation_line");
+        this.action.doAction("stock_demand_forecast.action_replenishment_evaluation_line", {
+            additionalContext: { [`search_default_${this.data.is_monthly ? "monthly" : "first"}`]: 1 },
+        });
     }
 }
 

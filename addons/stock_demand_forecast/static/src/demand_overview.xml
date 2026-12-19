@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <div t-name="stock_demand_forecast.Overview" class="o_action o_demand_overview">
+        <Layout display="{ controlPanel: {} }">
+            <div class="container-xxl overflow-auto py-4 o_planning_scroll">
+                <h1 class="mb-1">How much should I order, and what will it cost me?</h1>
+                <p class="text-muted fs-5 mb-4">Five steps, in this order. Start with the first one, or go where something waits for you.</p>
+
+                <div class="o_overview_steps mb-5">
+                    <div t-foreach="this.data.steps" t-as="step" t-key="step_index" class="o_overview_step card">
+                        <div class="card-body d-flex flex-column">
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <span class="o_planning_step" t-out="step_index + 1"/>
+                                <h3 class="mb-0 fs-4" t-out="step.title"/>
+                            </div>
+                            <p class="mb-3" t-out="step.question"/>
+                            <div class="mt-auto">
+                                <div class="fs-2 fw-bold lh-1" t-out="step.figure"/>
+                                <div class="text-muted small mb-3" t-out="step.label"/>
+                                <div t-foreach="step.links" t-as="link" t-key="link.key">
+                                    <a href="#" t-on-click.prevent="() => this.open(link.key)" t-out="link.label"/>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <h2 class="mb-1">Four methods, the same question</h2>
+                <p class="text-muted">From the simplest to the smartest. They share the same demand, vendor delays and costs: each one uses more of them than the one before.</p>
+                <div class="table-responsive mb-5">
+                    <table class="table align-middle">
+                        <thead>
+                            <tr>
+                                <th>Method</th>
+                                <th>How it decides</th>
+                                <th>Demand</th>
+                                <th>Delays</th>
+                                <th>Costs</th>
+                                <th>Good for</th>
+                                <th class="text-end">Products</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr t-foreach="this.data.methods" t-as="method" t-key="method.mode">
+                                <td class="fw-bold" t-out="method.label"/>
+                                <td t-out="method.decides"/>
+                                <td t-out="method.demand"/>
+                                <td t-out="method.delays"/>
+                                <td t-out="method.costs"/>
+                                <td t-out="method.good_for"/>
+                                <td class="text-end text-nowrap">
+                                    <a t-if="method.count" href="#" class="fw-bold" t-on-click.prevent="() => this.open('mode_' + method.mode)" t-out="method.count"/>
+                                    <span t-else="" class="text-muted">0</span>
+                                    <div t-if="method.with_costs" class="text-muted small"><t t-out="method.with_costs"/> with costs</div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <p class="text-muted mb-0"><strong>The option</strong> is <em>Use Costs and Real Delays</em>: it gives Sales History and Demand Forecast the costs and the real vendor delays that the agents already use.</p>
+                </div>
+
+                <h2 class="mb-3">What needs attention today</h2>
+                <p t-if="!this.data.attention.length" class="text-success">Nothing: everything is up to date.</p>
+                <div t-else="" class="list-group">
+                    <a t-foreach="this.data.attention" t-as="point" t-key="point.key" href="#"
+                        class="list-group-item list-group-item-action d-flex align-items-center gap-3"
+                        t-on-click.prevent="() => this.open('attention_' + point.key)">
+                        <span class="badge fs-6" t-att-class="'text-bg-' + point.level" t-out="point.count"/>
+                        <span t-out="point.text"/>
+                        <i class="oi oi-arrow-right ms-auto"/>
+                    </a>
+                </div>
+            </div>
+        </Layout>
+    </div>
+</templates>

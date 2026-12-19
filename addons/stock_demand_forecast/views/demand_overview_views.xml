@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_demand_overview" model="ir.actions.client">
+        <field name="name">Overview</field>
+        <field name="tag">stock_demand_forecast.overview</field>
+        <field name="path">demand-overview</field>
+    </record>
+</odoo>

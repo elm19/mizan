@@ -23,7 +23,15 @@ POLICIES = [
     ('q_learning', 'Tabular Q-Learning'),
     ('dqn', 'DQN'),
     ('ppo', 'PPO'),
+    # Recalculated every month, in the additional comparison.
+    ('history', 'Sales History'),
+    ('history_costs', 'Sales History + Costs and Real Delays'),
+    ('forecast', 'Demand Forecast'),
+    ('forecast_costs', 'Demand Forecast + Costs and Real Delays'),
+    ('s_s_monthly', 'Tuned Min-Max, Every Month'),
 ]
+# Rows of the additional comparison: the methods, the agents, then the yardsticks.
+MONTHLY_ORDER = ['history', 'history_costs', 'forecast', 'forecast_costs', 'dqn', 'ppo', 's_s', 's_s_monthly']
 REFERENCE = 's_s'
 VERDICTS = [
     ('reference', 'Reference'),
@@ -188,21 +196,27 @@ class ReplenishmentEvaluation(models.Model):
     # === Screen === #
 
     @api.model
-    def get_comparison_data(self, product_id=False, scenario='holdout'):
+    def get_comparison_data(self, product_id=False, scenario='holdout', monthly=False):
         """What the comparison screen displays: one product, or all of them together.
 
         The costs are added up, seed by seed. The service levels are averaged over the products,
         whose units cannot be added.
+
+        :param monthly: the additional comparison, with the agents of the first evaluation, rather
+            than the first evaluation itself
         """
-        evaluations = self.search([('company_id', '=', self.env.company.id), ('state', '=', 'done')])
-        latest = self.browse()
-        for evaluation in evaluations:  # the last one first
-            if evaluation.product_id not in latest.product_id:
-                latest += evaluation
-        latest = latest.sorted(lambda e: e.product_id.display_name)
+        evaluations = self.search([
+            ('company_id', '=', self.env.company.id), ('state', '=', 'done'),
+            ('original_id', '!=' if monthly else '=', False)])
+        latest = self._get_latest(evaluations).sorted(lambda e: e.product_id.display_name)
         shown = latest.filtered(lambda e: e.product_id.id == product_id) or latest
-        lines = shown.line_ids.filtered(lambda line: line.scenario == scenario)
-        all_policies = lines.sorted('sequence').grouped('policy')
+        get_lines = {
+            evaluation: evaluation._get_monthly_lines(scenario) if monthly
+            else evaluation.line_ids.filtered(lambda line: line.scenario == scenario)
+            for evaluation in latest}
+        lines = self.env['replenishment.evaluation.line'].union(get_lines[evaluation] for evaluation in shown)
+        all_policies = lines.sorted(
+            lambda line: MONTHLY_ORDER.index(line.policy) if monthly else line.sequence).grouped('policy')
         labels, verdicts = dict(POLICIES), dict(VERDICTS)
         # Only the policies that were played for every product can be added up.
         rows = [
@@ -214,6 +228,8 @@ class ReplenishmentEvaluation(models.Model):
         return {
             'products': [{'id': e.product_id.id, 'name': e.product_id.display_name} for e in latest],
             'product_id': shown.product_id.id if len(shown) == 1 else False,
+            'is_monthly': monthly,
+            'monthly_state': self._get_monthly_state(),
             'scenario': scenario,
             'scenarios': [{'id': name, 'label': label} for name, label in SCENARIOS],
             'currency_id': self.env.company.currency_id.id,
@@ -226,13 +242,34 @@ class ReplenishmentEvaluation(models.Model):
             'by_product': [{
                 'id': evaluation.product_id.id,
                 'name': evaluation.product_id.display_name,
+                'recommended': monthly and self._get_method_labels().get(evaluation.recommended_policy),
+                'recommendation': monthly and evaluation.recommendation,
+                'method_in_use': monthly and self._get_method_in_use(evaluation.product_id),
                 'policies': {
                     line.policy: {
                         'cost': line.cost, 'gap_rate': line.gap_rate, 'verdict': line.verdict,
                         'served': line.served, 'wins': line.wins, 'seeds': line.seed_count,
-                    } for line in evaluation.line_ids if line.scenario == scenario},
+                    } for line in get_lines[evaluation]},
             } for evaluation in latest],
         }
+
+    @api.model
+    def _get_monthly_state(self):
+        """How far the additional comparison is: 'none', 'running' or 'done'."""
+        monthly = self.search([('company_id', '=', self.env.company.id), ('original_id', '!=', False)])
+        if any(evaluation.state in BUSY for evaluation in monthly):
+            return 'running'
+        return 'done' if any(evaluation.state == 'done' for evaluation in monthly) else 'none'
+
+    @api.model
+    def _get_method_in_use(self, product):
+        rule = product.planning_rule_id
+        if not rule:
+            return _("None")
+        label = dict(rule._fields['planning_mode']._description_selection(self.env))[rule.planning_mode]
+        if rule.planning_mode == 'agent':
+            return f"{label} ({dict(ALGORITHMS).get(rule.planning_agent_id.algorithm, '')})"
+        return label + (' + ' + _("Costs and Real Delays") if rule._uses_costs() else '')
 
     @api.model
     def _add_up(self, policy, lines, all_policies):

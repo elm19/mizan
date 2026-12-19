@@ -58,16 +58,19 @@ class ReplenishmentEnv(gymnasium.Env):
     :param replay: play the real demand from the first day of the period, rather than a shuffled
         one from a random day. Always the case outside of the training.
     :param reward_scale: multiplies the reward, for the algorithms that need small numbers
+    :param observe: False for the policies that only look at the stock: the state is not computed,
+        which takes most of the time. It changes nothing else.
     """
     metadata = {'render_modes': []}
 
-    def __init__(self, dataset, period='training', episode_days=None, replay=None, reward_scale=1.0):
+    def __init__(self, dataset, period='training', episode_days=None, replay=None, reward_scale=1.0, observe=True):
         self.dataset = dataset
         self.period = period
         self.replay = period != 'training' if replay is None else replay
         self.first_day, self.end_day = dataset[period]
         self.episode_days = min(episode_days or self.end_day - self.first_day, self.end_day - self.first_day)
         self.reward_scale = reward_scale
+        self.is_observed = observe
         self.quantities = dataset['quantities']
         self.scale = dataset['daily_demand']
         self.holding_cost = dataset['costs']['holding_per_unit_day']
@@ -173,6 +176,8 @@ class ReplenishmentEnv(gymnasium.Env):
         return self.stock + sum(order[2] for order in self.orders)
 
     def _observe_today(self):
+        if not self.is_observed:
+            return None
         return self.observe({
             'date': self.start_date + timedelta(days=self.day),
             'stock': self.stock,

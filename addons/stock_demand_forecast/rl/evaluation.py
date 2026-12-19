@@ -7,9 +7,8 @@ from statistics import fmean, stdev
 
 import numpy as np
 
-from .environment import STATE
 from .policies import (
-    STATIC_POLICIES, agent_policy, get_daily_costs, min_max_policy, simulate, summarise, tune_static,
+    STATIC_POLICIES, STOCK_VALUES, agent_policy, get_daily_costs, min_max_policy, simulate, summarise, tune_static,
 )
 from .training import load_model, train
 
@@ -18,8 +17,6 @@ REFERENCE = 's_s'
 EVALUATION_SEED = 20_000
 # Between the seeds of two products: otherwise those of one vendor would all be lucky together.
 PRODUCT_SEEDS = 10_000
-# What changes when the stock is empty and nothing is on order.
-STOCK_VALUES = STATE.index('cover') + 1
 # Student's factor of a 95% interval, by number of values.
 T95 = {2: 12.71, 3: 4.30, 4: 3.18, 5: 2.78, 6: 2.57, 7: 2.45, 8: 2.36, 9: 2.31, 10: 2.26}
 

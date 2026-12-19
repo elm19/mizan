@@ -496,4 +496,176 @@ professor's own words. Compare them with the original subject before handing in.
 | Report in French, README with installation, tests and demo | done | `docs/RAPPORT.md`, `README.md` |
 | Real numbers, also where the Min-Max wins, with the reasons | done | `docs/RAPPORT.md`, sections 6.2, 6.3 and 7 |
 | Check against the professor's own text | **missing** | the text is not in the project |
-| A Min-Max recalculated over time, as a fairer opponent | not requested, not done | first limit in `docs/RAPPORT.md` |
+| A Min-Max recalculated over time, as a fairer opponent | done later | see "Results of the additional comparison" below |
+
+---
+
+# Connection
+
+Goal: one application that answers one question, "How much should I order, and what will it cost me?". Manual, Sales History,
+Demand Forecast and Reinforcement Learning become four ways to answer it, with the same demand, vendor delays and costs.
+
+    Demand -> Suppliers & Costs -> Decision (one of the 4 methods) -> Orders -> Results
+
+## Connection checklist
+
+**Stage 1 - Same costs and delays for Min/Max**
+- [x] 1.1 Option "Use costs and real delays", per product, company default, off
+- [x] 1.2 Service level from the costs, safety stock from the demand and the delays
+- [x] 1.3 Explanation in plain words, with what changed
+- [x] 1.4 Switched on for 3 purchased components in `db`
+- [x] Tests on a copy, `db` upgraded
+
+**Stage 2 - A cost for every method**
+- [x] 2.1 Estimated cost per day of the current method and of the others, in three parts
+- [x] 2.2 Same demand, delays and costs, in the existing simulator, in the background process
+- [x] 2.3 Manufacturing delay and launch cost; "not available" for a short shelf life
+- [x] 2.4 Labelled as an estimate
+- [x] Tests on a copy, `db` upgraded
+
+**Stage 3 - One flow**
+- [x] 3.1 Overview, first screen of the app
+- [x] 3.2 Menus in the order of the flow, no screen lost
+- [x] 3.3 Same blocks in the same order on the product, whatever the method
+- [x] 3.4 "RL: ..." models renamed, with a migration
+- [x] 3.5 Same words everywhere
+- [x] Tests on a copy, `db` upgraded, screens looked at
+
+**Stage 4 - Both halves in the same comparison**
+- [x] 4.1 Protocol written before running
+- [x] 4.2 Sales History and Demand Forecast recalculated every month, original and with costs; tuned Min-Max tuned every month
+- [x] 4.3 Code tested on the validation period
+- [x] 4.4 Run once on the 6 test months
+- [x] 4.5 Shown apart from the original results, with one recommendation per product
+- [x] Tests on a copy, `db` upgraded
+
+**Stage 5 - Documents**
+- [x] 5.1 `docs/RAPPORT.md`
+- [x] 5.2 `README.md`
+- [x] Temporary database deleted
+
+## Protocol of the additional comparison (stage 4)
+
+Written on 2026-12-19, before any of the code below was run, on the validation period or on the test months. Nothing in this
+section is changed after the results; they are added in a section of their own.
+
+**What was already known when these rules were written.** This is not a blind test:
+- the 6 test months (2026-06-18 to 2026-12-17) were already played in the first evaluation, and its results were read;
+- the estimates of stage 2 play the last 180 days, nearly the same months, with today's Min and Max. They were read too, and
+  show what to expect of the costs and real delays.
+
+This is why it is an *additional* comparison, shown apart. The first evaluation stays the only blind one.
+
+**Question.** What would the methods of the app have cost over the same 6 months, if they had been recalculated every month as the
+app does, and how do they compare with the agents?
+
+**What is the same as in the first evaluation.** The 10 purchased components, the simulator, the real demand, the two scenarios
+(real delays, more irregular delays), the costs, the stock on the first day, the 300 simulations and their random numbers, the
+reference (Min-Max tuned once, before the 6 months) and the way gaps and 95% intervals are calculated.
+
+**What is added: 5 policies, all of the form "at or below Min, order up to Max".**
+
+| Policy | Min and Max calculated by |
+| --- | --- |
+| Sales History | the code of the app, option off |
+| Sales History + Costs and Real Delays | the code of the app, option on |
+| Demand Forecast | the code of the app, option off, model "Linear Regression" (the default one), trained again at each date |
+| Demand Forecast + Costs and Real Delays | the same, option on |
+| Tuned Min-Max, Every Month | the tuning of the first evaluation (same search, 120 simulations), on the last 365 days before the date |
+
+**Dates.** Calculated on 2026-06-18, then on the 1st of July, August, September, October, November and December. The new levels
+apply from that day on, until the next date.
+
+**What each calculation may use.** Only the sales and the receipts of the days before its date. The calculation runs the real code of
+the app with "today" set to the date, in a transaction that is always rolled back: no forecast, rule or training of the database
+changes. With fewer than 5 receipts before the date, the promised delay is used, as in the app.
+
+**Settings.** Those of the rule of the product, as for the line "Usual Min-Max" of the first evaluation, and the defaults of the company
+without a rule: every month, service level of 95%, 12 months of sales. The Assembly Screw is therefore replenished every day, because its
+rule says so. No setting is searched for.
+
+**Agents.** Not run again: their lines, and all the others, are those of the first evaluation.
+
+**Checks, or the result is refused.**
+1. The reference, simulated again, gives the stored cost of the first evaluation.
+2. The costs of the product are those of the first evaluation.
+3. The stored results of the first evaluation are the same before and after (checksum).
+
+**Recommendation for a product.** Made from the real delays scenario.
+1. Candidates, from the simplest to the most complex: Sales History, Sales History + Costs and Real Delays, Demand Forecast, Demand
+   Forecast + Costs and Real Delays, Reinforcement Learning (DQN and PPO, with the average of their 5 trainings). The two tuned
+   Min-Max are only yardsticks: the app has no method that tunes them.
+2. The cheapest candidate is found. Another one is *clearly* more expensive when the difference is greater than both
+   sqrt(a² + b²), a and b being the 95% half-intervals of the two gaps to the reference, and 5% of the cheapest cost.
+3. The simplest candidate that is not clearly more expensive than the cheapest is recommended. Between DQN and PPO, the cheaper one.
+4. It is written with its reason in one sentence. The method of a product is never changed automatically.
+
+**Order of the work.** The code is tested on the validation period (2025-12-18 to 2026-06-17, recalculated on 2025-12-18 and on the
+1st of each following month), only to find errors. Then it is run once on the 6 test months.
+
+### Test of the code on the validation period (2026-12-19, before the 6 test months)
+
+Run on the temporary copy, on 2025-12-18 to 2026-06-17, with the 10 components, 300 simulations and 120 for the tuning: 4 minutes a
+component. Looked at to find errors only:
+- one error was found and corrected, by the tests rather than by this run: training a forecast empties the memory where the calculated
+  rule lives, so the rule is now created again after each training;
+- the database has the same forecasts and rules before and after the 70 calculations (10 components, 7 dates);
+- the 5 policies get levels of the expected size at each date, and the reference with the levels of the first evaluation is played;
+- no setting, rule or threshold of the protocol was changed. The only change after this run is a label ("Reinforcement Learning (PPO)"
+  instead of "PPO" in the recommendation).
+
+These figures are not results: the agents' settings were chosen on this period.
+
+## Results of the additional comparison (stage 4)
+
+Run **once** on 2026-12-19 in `db`, from the button *Compare* of Results > Agents vs Min-Max: evaluations 11 to 20, 3 to 4 minutes each,
+9 at a time. Nothing was changed after the results.
+
+**Checks of the protocol.** (1) The reference, simulated again, gives the stored cost for the 10 components in both scenarios. (2) Same costs. (3) The 120
+lines of the first evaluation and the 20 agents are identical, column by column, to the backup made before stage 1.
+
+Cost per day, total of the 10 components:
+
+| Policy | Real delays | Gap to the reference | More irregular delays | Real delays, without the Screw |
+|---|---|---|---|---|
+| Sales History | 598.65 | +564.09 ± 5.12 | 567.28 | 42.14 |
+| Sales History + Costs and Real Delays | 31.39 | -3.17 ± 0.57 | 43.14 | 18.22 |
+| Demand Forecast | 577.51 | +542.95 ± 5.32 | 569.05 | 56.28 |
+| Demand Forecast + Costs and Real Delays | 28.00 | -6.56 ± 0.46 | 41.65 | 15.89 |
+| DQN (first evaluation) | 19.89 | -14.67 ± 2.07 | 25.64 | 18.85 |
+| PPO (first evaluation) | 19.44 | -15.12 ± 2.56 | 54.05 | 16.79 |
+| Min-Max tuned once (reference) | 34.56 | | 85.48 | 33.76 |
+| Min-Max tuned every month | 26.01 | -8.55 ± 0.71 | 107.35 | 25.18 |
+
+**What it says**
+- The costs and the real delays are the largest gain, far before the agents.
+- The agents stay the cheapest in total, because of one product: the rule of the Assembly Screw is replenished every day, which makes
+  109 to 119 orders of 20 in 183 days, against 3 or 4 with the agents. Without it, the
+  forecast with the costs is slightly cheaper than PPO.
+- The advantage of the agents on the Steel Tube in the first evaluation (1.88 against 16.66) came from a Min-Max that was never recalculated: 1.82 with Sales History
+  + Costs and Real Delays.
+- With more irregular delays, DQN is the cheapest, with or without the Screw.
+
+**Recommended**: Sales History for the Bracket; Sales History + Costs for the Cushion, the Lamp Shade, the LED Module and the Tube; Demand Forecast for the Sheet; Demand
+Forecast + Costs for the Panel and the Leg; PPO for the Lock; DQN for the Screw. No method was changed in `db`.
+
+**Not done, on purpose**: a longer cycle for the Screw. It would probably reduce the gap to the agents, but choosing it now would be tuning on the test months.
+
+## What to know about the code of this section
+
+| File | Content |
+|---|---|
+| `tools/stock_levels.py` | the two formulas: service level from the costs, safety stock from the demand and the delays |
+| `models/stock_orderpoint.py` | the option, its explanation, `_get_virtual`: a rule in memory, to know what another method would calculate |
+| `models/replenishment_estimate.py` | estimated cost of every method, today's settings |
+| `models/planning_flow.py`, `views/planning_flow_templates.xml` | the five blocks of a product |
+| `models/demand_overview.py`, `static/src/demand_overview.*` | the Overview |
+| `models/replenishment_monthly.py`, `rl/comparison.py` | the additional comparison and the recommendation |
+| `migrations/1.8.0/post-rename.py` | the new names of the forecasting models, only where the old default name was kept |
+| `tests/test_connection.py`, `tests/test_monthly_comparison.py` | the tests |
+
+- `planning_today` in the context replaces the date of the day in the sales, the receipts and the forecasts. Only the additional comparison uses it.
+- The menus moved: in the older sections of this file, *Purchasing > Costs* and *Supplier Lead Times* are now in **Suppliers & Costs**, *Purchasing > Replenishment Agents* and *Decisions*
+  in **Decisions**, *Analysis* is **Results**.
+- Estimates (stage 2) play the last 180 days with levels calculated from these same days. They are not a comparison, and the screen says so.
+- The option does not use the cost of an order: how often to order stays a setting.

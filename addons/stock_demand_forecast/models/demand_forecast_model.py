@@ -59,9 +59,9 @@ class DemandForecastModel(models.Model):
         ('linear_regression', 'Linear Regression'),
         ('exponential_smoothing', 'Exponential Smoothing'),
         ('intermittent_demand', 'Intermittent Demand'),
-        ('rl_bandit', 'RL: Strategy Bandit'),
-        ('rl_policy_gradient', 'RL: Policy Gradient'),
-        ('rl_q_learning', 'RL: Q-Learning Stock Policy'),
+        ('rl_bandit', 'Strategy Mix (Bandit)'),
+        ('rl_policy_gradient', 'Trial-and-Error Forecast (Policy Gradient)'),
+        ('rl_q_learning', 'Learnt Min/Max (Q-Learning)'),
     ], required=True, default='linear_regression')
     training_months = fields.Integer(
         'Training History', default=36, required=True,
@@ -365,7 +365,7 @@ class DemandForecastModel(models.Model):
     def _rl_bandit_describe(self, forecast, state):
         reasons = forecast._get_reasons()
         sentences = [_(
-            "The agent replayed %(decisions)s past decisions %(passes)s times.",
+            "The model replayed %(decisions)s past decisions %(passes)s times.",
             decisions=state['decisions'], passes=state['passes'])]
         for name, weight in sorted(state['weights'].items(), key=lambda item: -item[1]):
             label = reasons[name]
@@ -401,7 +401,7 @@ class DemandForecastModel(models.Model):
         policy = dict(zip(state['columns'], state['policy']))
         uom = forecast.uom_id.name
         sentences = [
-            _("The agent made %(attempts)s attempts. Its base answer is %(base).2f %(uom)s a day.",
+            _("The model made %(attempts)s attempts. Its base answer is %(base).2f %(uom)s a day.",
               attempts=f"{state['attempts']:,}", base=policy['base'] * state['scale'], uom=uom),
             _("Recent sales 10%% above the average change its answer by %(recent)+.1f%%, and sales "
               "of the past year 10%% above by %(long)+.1f%%.",
@@ -493,15 +493,19 @@ class DemandForecastModel(models.Model):
         levels = orderpoint._get_stock_levels(profile)
         forecast = profile['forecasts']
         policy = len(forecast) == 1 and not forecast.is_fallback and forecast.parameters.get('policy')
+        if policy and orderpoint._uses_costs():
+            return {**levels, 'note': _(
+                "This model normally sets the Min and the Max by itself, with the promised delay and without your "
+                "costs. As your costs and the real delays are used, only its prediction of the demand is.")}
         if not policy or not orderpoint._can_use_policy(forecast):
             return {**levels, 'note': _(
-                "The agent has no stock policy for this product, as it learns from the product's "
+                "The model has no Min/Max of its own for this product, as it learns from the product's "
                 "own sales: the usual formula was applied to its demand prediction.")}
         served = {name: policy['replay'][name]['served'] for name in ('policy', 'formula')}
         if served['policy'] < served['formula'] - 0.05:
             # With rare sales, keeping nothing is enough to be short on few days only.
             return {**levels, 'note': _(
-                "The usual formula was used instead of the agent's policy, which would have served "
+                "The usual formula was used instead of the learnt Min and Max, which would have served "
                 "much less of the demand.") + ' ' + self._describe_replay(policy['replay'])}
         rate = levels['daily_demand']
         min_qty = orderpoint._round_up(policy['min_days'] * rate)
@@ -513,7 +517,7 @@ class DemandForecastModel(models.Model):
             'product_min_qty': min_qty,
             'product_max_qty': max_qty,
             'note': _(
-                "The reinforcement learning agent decided the Min and the Max: %(low).1f and "
+                "The model learnt the Min and the Max by itself: %(low).1f and "
                 "%(high).1f days of an expected demand of %(rate).2f a day.",
                 low=policy['min_days'], high=policy['max_days'], rate=rate,
             ) + ' ' + self._describe_replay(policy['replay']),

@@ -6,7 +6,7 @@ that has to explain a result without access to this code.
 
 CATEGORIES = [
     ('statistics', 'Statistics'),
-    ('reinforcement', 'Reinforcement Learning'),
+    ('reinforcement', 'Learnt by Trial and Error'),
     ('other', 'Other'),
 ]
 
@@ -79,19 +79,19 @@ GUIDES = {
     'rl_bandit': {
         'category': 'reinforcement',
         'description': (
-            "Reinforcement learning. An agent learns by trial and error which simple strategy "
+            "Predicts the sales: it decides no order. It learns by trial and error which simple strategy "
             "predicts this product best, and mixes the best ones (multi-armed bandit)."),
         'how_it_works': (
-            "Agent: chooses a forecasting strategy. Actions: expect the latest sales to repeat, "
+            "The model chooses a forecasting strategy. Actions: expect the latest sales to repeat, "
             "the recent average, the average of the year, the momentum, or the same time last "
             "year. Reward: the closer the strategy was to the sales that followed, the better. "
-            "The agent goes back to every past date, many times. It picks at random at first "
+            "The model goes back to every past date, many times. It picks at random at first "
             "(exploration), then more and more what earned the most (exploitation). The latest "
             "dates count more than the old ones. The prediction mixes the strategies according "
             "to what they earned."),
         'when_to_use': (
             "When you do not know which method suits a product, or when its behaviour changes "
-            "over time: the agent finds out by itself."),
+            "over time: the model finds out by itself."),
         'limitations': (
             "It cannot do better than the strategies it chooses from. In particular, it follows a "
             "long steady growth with some delay. It needs a bit more history than the others."),
@@ -104,14 +104,14 @@ GUIDES = {
     'rl_policy_gradient': {
         'category': 'reinforcement',
         'description': (
-            "Reinforcement learning. An agent observes the situation of the product, answers with "
+            "Predicts the sales: it decides no order. It observes the situation of the product, answers with "
             "a quantity, and improves its way of answering from the rewards it gets (policy "
             "gradient, REINFORCE)."),
         'how_it_works': (
             "Observation: recent sales, sales of the past year, momentum, time of the year, "
             "weekday. Action: the quantity expected. Reward: the closer to the real sales, the "
             "better; beyond a certain distance the penalty grows more slowly, so that a one-off "
-            "peak does not dictate the policy. On thousands of past situations, the agent tries "
+            "peak does not dictate the policy. On thousands of past situations, the model tries "
             "slightly more and slightly less than what it believes, and moves towards what earned "
             "the best reward."),
         'when_to_use': (
@@ -126,18 +126,18 @@ GUIDES = {
             "long: weight of the recent sales and of the sales of the past year. momentum: weight "
             "of the recent change. year_sin and year_cos: yearly wave. weekday_0 to weekday_6: "
             "Monday to Sunday. Everything is multiplied by scale, the average daily sales. "
-            "situation: what the agent observed at the end of the history."),
+            "situation: what the model observed at the end of the history."),
     },
     'rl_q_learning': {
         'category': 'reinforcement',
         'description': (
-            "Reinforcement learning. An agent plays the warehouse manager on the real sales of "
+            "Calculates a Min and a Max, once: it does not decide each day as the models do. It plays the warehouse manager on the real sales of "
             "the product and learns when to order and how much: it decides the Min and the Max "
             "directly (Q-learning)."),
         'how_it_works': (
             "State: the quantity in stock or on order. Action: order nothing, or order up to a "
             "level. Cost: every unit kept, every unit missing, and every order. In a simulated "
-            "warehouse where the demand comes from the real sales, the agent plays thousands of "
+            "warehouse where the demand comes from the real sales, the model plays thousands of "
             "days and learns the long-term cost of each stock level. Min is the level below which "
             "ordering becomes worth it, Max the best level to order up to. The costs follow the "
             "settings: a higher service level makes a missing unit more expensive, a longer "
@@ -145,7 +145,7 @@ GUIDES = {
             "linear regression, and the levels follow it."),
         'when_to_use': (
             "Products kept in stock, when the stock is expensive: the usual formula assumes "
-            "regular errors, while the agent learns from the real ones. It often needs less stock."),
+            "regular errors, while the model learns from the real ones. It often needs less stock."),
         'limitations': (
             "It accepts a few more shortages than the formula when that costs less overall: check "
             "the replayed results. The levels are learnt for a lead time, a frequency and a "

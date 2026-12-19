@@ -56,7 +56,11 @@ class ProductProduct(models.Model):
         # do not include the right to edit products.
         costs = {name: vals[name] for name in COST_FIELDS if name in vals}
         if not costs or self.env.su or not self.env.user.has_group('stock.group_stock_manager'):
-            return super().write(vals)
+            res = super().write(vals)
+            if costs:
+                self.env['stock.warehouse.orderpoint']._mark_costs_changed(
+                    [('product_id', 'in', self.ids), ('company_id', '=', self.env.company.id)])
+            return res
         self.check_access('read')
         others = {name: value for name, value in vals.items() if name not in costs}
         res = super().write(others) if others else True

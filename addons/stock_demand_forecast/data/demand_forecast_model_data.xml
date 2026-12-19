@@ -15,17 +15,17 @@
         <field name="sequence">30</field>
     </record>
     <record id="forecast_model_rl_bandit" model="demand.forecast.model">
-        <field name="name">RL: Strategy Bandit</field>
+        <field name="name">Strategy Mix (Bandit)</field>
         <field name="algorithm">rl_bandit</field>
         <field name="sequence">40</field>
     </record>
     <record id="forecast_model_rl_policy_gradient" model="demand.forecast.model">
-        <field name="name">RL: Policy Gradient</field>
+        <field name="name">Trial-and-Error Forecast (Policy Gradient)</field>
         <field name="algorithm">rl_policy_gradient</field>
         <field name="sequence">50</field>
     </record>
     <record id="forecast_model_rl_q_learning" model="demand.forecast.model">
-        <field name="name">RL: Q-Learning Stock Policy</field>
+        <field name="name">Learnt Min/Max (Q-Learning)</field>
         <field name="algorithm">rl_q_learning</field>
         <field name="sequence">60</field>
     </record>

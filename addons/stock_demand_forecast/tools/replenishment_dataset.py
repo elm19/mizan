@@ -49,7 +49,7 @@ def get_holdout_start(last_sale):
     return last_sale + timedelta(days=1) - relativedelta(months=HOLDOUT_MONTHS)
 
 
-def get_outlook(quantities, start, lead_days, only_last=False):
+def get_outlook(quantities, start, lead_days, only_last=False, first_day=0):
     """Daily demand expected while waiting for an order, as it could be predicted each day.
 
     The value of a day only comes from the days before it. It is the average of the last 4 weeks
@@ -58,12 +58,13 @@ def get_outlook(quantities, start, lead_days, only_last=False):
     `REFIT_DAYS` days. There is one more value than `quantities`: that of the following day.
 
     :param only_last: return that last value alone, from a regression fitted on everything
+    :param first_day: the days before are not needed, and get 0
     """
-    outlook = []
+    outlook = [0.0] * first_day
     window = max(round(lead_days), 7)
     first_fit = linear_regression.MIN_DAYS_FOR_YEARLY_CYCLE + 1
     model = None
-    for day in range(len(quantities) if only_last else 0, len(quantities) + 1):
+    for day in range(len(quantities) if only_last else first_day, len(quantities) + 1):
         if day < first_fit:
             recent = quantities[max(day - 28, 0):day]
             outlook.append(fmean(recent) if recent else 0.0)
@@ -214,6 +215,76 @@ def add_holdout(dataset, data):
         'holdout': period,
         'stressed': period,
         'lead_times': {**dataset['lead_times'], 'holdout': delays, 'stressed': stress_delays(delays)},
+    }
+
+
+def build_estimate_dataset(data, supply, learnt=None, days=180):
+    """The last days of demand, to estimate what today's settings would cost.
+
+    It has one period, `estimate`. Nothing is held out: it is no proof that a method is good.
+
+    :param data: the result of `_get_replenishment_data`
+    :param supply: the one of `_get_supply`: its delays are those of the vendor, or of the production
+    :param learnt: the dataset of the agent to play too. What its network was made for is kept:
+        scaling and quantities. `forecast` is then left to the process, since it takes seconds.
+    :raise NotEnoughData: there is not enough demand to play
+    """
+    quantities = data['demand']['quantities']
+    sold = [day for day, quantity in enumerate(quantities) if quantity]
+    if not sold:
+        raise NotEnoughData("the product has had no demand.")
+    demand = quantities[:sold[-1] + 1]
+    first = max(len(demand) - days, min(WARMUP_DAYS, sold[0]))
+    if len(demand) - first < MIN_HOLDOUT_DAYS:
+        raise NotEnoughData(
+            f"the product has {len(demand) - first} days of demand, and at least {MIN_HOLDOUT_DAYS} are needed.")
+    if supply['kind'] == 'buy' and supply['source'] == 'observed':
+        # What the route adds to the delay of the vendor.
+        others = round(supply['mean_days'] - supply['vendor_days'])
+        delays = [delay + others for delay in data['lead_time']['observed_days']]
+    else:
+        delays = [math.ceil(round(supply['mean_days'], 6))]
+    costs = {name: data['costs'][name] for name in ('holding_per_unit_day', 'stockout_per_unit', 'per_order')}
+    daily_demand = fmean(demand[-365:])
+    common = {
+        'product': data['product'],
+        'start': data['demand']['start'],
+        'demand': demand,
+        'estimate': [first, len(demand)],
+        'costs': costs,
+        'min_quantity': supply['min_quantity'],
+    }
+    if learnt:
+        return {**learnt, **common, 'lead_times': {**learnt['lead_times'], 'estimate': delays}}
+    return {
+        **common,
+        'forecast': [0.0] * (len(demand) + 1),  # only the agents look at it
+        'daily_demand': daily_demand,
+        'quantities': get_order_quantities(daily_demand, costs, supply['min_quantity']),
+        'lead_times': {'training': delays, 'estimate': delays},
+    }
+
+
+def build_tuning_dataset(evaluation, day, delays, configured_days, window=365):
+    """What the Min-Max can be tuned on again as of `day`: the `window` days before it.
+
+    :param evaluation: the dataset with the months to play. Nothing from `day` on is kept
+    :param delays: those of the receipts before that day
+    :param configured_days: the promise of the vendor, for want of enough receipts
+    """
+    demand = evaluation['demand'][:day]
+    daily_demand = fmean(demand[-365:])
+    return {
+        'product': evaluation['product'],
+        'start': evaluation['start'],
+        'demand': demand,
+        'forecast': [],
+        'training': [max(day - window, WARMUP_DAYS), day],
+        'daily_demand': daily_demand,
+        'quantities': get_order_quantities(daily_demand, evaluation['costs'], evaluation['min_quantity']),
+        'min_quantity': evaluation['min_quantity'],
+        'lead_times': {'training': delays if len(delays) >= MIN_RECEIPTS else [configured_days]},
+        'costs': evaluation['costs'],
     }
 
 

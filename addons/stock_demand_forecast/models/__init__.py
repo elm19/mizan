@@ -13,4 +13,8 @@ from . import res_config_settings
 from . import stock_orderpoint
 from . import replenishment_decision
 from . import product_planning
+from . import replenishment_estimate
+from . import replenishment_monthly
+from . import planning_flow
+from . import demand_overview
 from . import stock_orderpoint_component

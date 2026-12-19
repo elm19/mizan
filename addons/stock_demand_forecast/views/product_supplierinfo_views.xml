@@ -12,7 +12,7 @@
                 <field name="currency_id" column_invisible="True"/>
                 <field name="price" widget="monetary" optional="show"/>
                 <field name="min_qty" string="Minimum Qty" width="115px" optional="show"/>
-                <field name="delay" string="Configured (Days)" width="135px"/>
+                <field name="delay" string="Promised (Days)" width="135px"/>
                 <field name="lead_receipt_count" width="80px"/>
                 <field name="lead_mean_days" width="115px" invisible="not lead_receipt_count"/>
                 <field name="lead_deviation_days" width="120px" invisible="lead_receipt_count &lt; 2"/>
@@ -24,7 +24,7 @@
     </record>
 
     <record id="action_supplier_lead_time" model="ir.actions.act_window">
-        <field name="name">Supplier Lead Times</field>
+        <field name="name">Vendor Delays</field>
         <field name="res_model">product.supplierinfo</field>
         <field name="path">supplier-lead-times</field>
         <field name="view_mode">list,form</field>
@@ -37,8 +37,6 @@
         </field>
     </record>
 
-    <menuitem id="menu_supplier_lead_time" action="action_supplier_lead_time"
-        parent="menu_demand_purchasing" sequence="20"/>
 
     <record id="product_supplierinfo_form_view" model="ir.ui.view">
         <field name="name">product.supplierinfo.form.lead.time</field>
@@ -46,7 +44,7 @@
         <field name="inherit_id" ref="product.product_supplierinfo_form_view"/>
         <field name="arch" type="xml">
             <xpath expr="//sheet/group" position="after">
-                <group string="Real Lead Time" name="lead_time" invisible="not id">
+                <group string="Real Delay" name="lead_time" invisible="not id">
                     <group>
                         <label for="lead_used_days"/>
                         <div class="o_row">
@@ -60,7 +58,7 @@
                     <group>
                         <field name="lead_delays" invisible="not lead_receipt_count"/>
                         <div class="text-muted" colspan="2" invisible="lead_source != 'configured'">
-                            There are too few receipts for their average to be reliable: the delay configured above is used.
+                            There are too few receipts for their average to be reliable: the delay promised above is used.
                         </div>
                     </group>
                 </group>

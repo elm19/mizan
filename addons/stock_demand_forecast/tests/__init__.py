@@ -7,3 +7,5 @@ from . import test_replenishment_env
 from . import test_tools
 from . import test_replenishment_evaluation
 from . import test_replenishment_orders
+from . import test_connection
+from . import test_monthly_comparison

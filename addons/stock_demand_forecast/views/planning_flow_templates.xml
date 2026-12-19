@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="planning_flow_demand">
+        <div>
+            <p class="mb-1">
+                <strong><t t-out="number(daily)"/> <t t-out="uom"/> a day</strong><t t-if="origin == 'history'">: the average of the last <t t-out="months"/> months.</t>
+                <t t-elif="origin == 'forecast'">, predicted by the model <em t-out="rule.planning_model_id.name"/><t t-if="accuracy is not None"> (accuracy of <t t-out="'%.0f' % (100 * accuracy)"/>% on the months used to test it)</t>.</t>
+                <t t-elif="origin == 'agent'">, as the agent expected on <t t-out="date(decision.date)"/>.</t>
+                <t t-else=""> on average over the last <t t-out="months"/> months.<t t-if="mode == 'manual'"> The Manual method does not use it: it helps you choose the Min and the Max.</t></t>
+            </p>
+            <p t-if="users" class="text-muted mb-0">
+                It is used to build <t t-foreach="users" t-as="user"><t t-out="user[0].name"/> (<t t-out="number(user[1], 2)"/> each)<t t-if="not user_last">, </t></t>: its demand comes from their sales.
+            </p>
+        </div>
+    </template>
+
+    <template id="planning_flow_supply">
+        <div>
+            <p class="mb-1">
+                <t t-if="supply['kind'] == 'buy' and supply['source'] == 'observed'">
+                    <strong><t t-out="supply['vendor']"/> takes <t t-out="number(supply['vendor_days'])"/> days</strong>, usually <t t-out="number(supply['deviation_days'])"/> more or less, over its last <t t-out="supply['receipt_count']"/> receipts. It promises <t t-out="supply['promised_days']"/> days.
+                </t>
+                <t t-elif="supply['kind'] == 'buy'">
+                    <strong><t t-out="supply['vendor']"/> promises <t t-out="supply['promised_days']"/> days.</strong> <t t-if="supply['receipt_count']">Only <t t-out="supply['receipt_count']"/> receipts are known</t><t t-else="">No receipt is known</t>: <t t-out="min_receipts"/> are needed to measure the real delay.
+                </t>
+                <t t-elif="is_built"><strong>Manufactured in <t t-out="number(supply['mean_days'])"/> days.</strong> There is no vendor: an order is a launch of production.</t>
+                <t t-else=""><strong>No vendor.</strong> Add one in the Purchase tab: until then, the delay is <t t-out="number(supply['mean_days'])"/> days.</t>
+            </p>
+            <p class="mb-1">
+                A missing unit costs <strong t-out="costs['stockout']"/>, a unit in stock costs <strong t-out="costs['holding']"/> a day, and each <t t-out="'launch' if is_built else 'order'"/> costs <strong t-out="costs['order']"/>.
+            </p>
+            <p class="text-muted mb-0">
+                <t t-if="mode == 'agent'">The agent learnt to keep the total of these three costs low, with the real delays of the vendor.</t>
+                <t t-elif="uses_costs">The Min and the Max are calculated with these costs and these real delays.</t>
+                <t t-elif="is_fresh">For a short shelf life, only the promised delay is used.</t>
+                <t t-elif="mode in ('history', 'forecast')">For now, the Min and the Max only use the promised delay, and a service level of <t t-out="'%g' % round(100 * rule.planning_service_level, 1)"/>% entered by hand. Tick <em>Use Costs and Real Delays</em> to use what is written here.</t>
+                <t t-elif="mode == 'manual'">The Manual method uses none of them: they only serve to estimate what it costs.</t>
+            </p>
+        </div>
+    </template>
+
+    <template id="planning_flow_decision">
+        <div>
+            <t t-if="not mode"><p class="mb-0"><strong>No method yet.</strong> Choose one: Sales History is the simplest that calculates the quantities for you.</p></t>
+
+            <p t-elif="mode == 'agent' and not rule.planning_agent_id" class="text-danger mb-0">
+                <strong>No agent: nothing will be ordered.</strong>
+                <t t-if="is_built">The agents only decide purchases, and this product is manufactured. Choose Sales History or Demand Forecast.</t>
+                <t t-else="">Train one in Decisions &gt; Agents, then choose it here, or choose another method.</t>
+            </p>
+            <t t-elif="mode == 'agent'">
+                <p class="mb-1"><strong>Each day, the agent chooses how much to order.</strong> There is no Min nor Max. It looks at the stock, the orders to receive, the expected demand and the delays, and picks the quantity that cost the least in the long run when it played thousands of simulated days (algorithm: <t t-out="algorithm"/>).</p>
+                <t t-if="decision.state == 'failed'"><p class="text-danger mb-1">On <t t-out="date(decision.date)"/>, it could not decide: <t t-out="decision.message"/></p></t>
+                <t t-elif="decision">
+                    <p class="mb-1">
+                        On <t t-out="date(decision.date)"/>, it saw <t t-out="number(decision.stock, 0)"/> <t t-out="uom"/> in stock and <t t-out="number(decision.on_order, 0)"/> on order<t t-if="days_left is not None">: about <strong><t t-out="number(days_left, 0)"/> days of demand</strong>, when a delivery takes <strong><t t-out="number(decision.lead_days, 0)"/> days</strong></t>.
+                        <t t-if="decision.source == 'min_max'">The agent would have ordered nothing even with an empty stock, which is not reliable. A safeguard, the Min and Max tuned in the simulator, decided instead: </t>
+                        <t t-else="">It decided to order </t><strong t-out="(number(decision.quantity, 0) + ' ' + uom) if decision.quantity else 'nothing'"/>.
+                    </p>
+                </t>
+                <p t-else="" class="mb-1">It has not decided anything yet. It does once a day, or when you click Decide and Order.</p>
+                <p class="text-muted mb-0">An agent learns from experience: there is no formula to show, only what it saw and what it chose.</p>
+            </t>
+
+            <t t-elif="is_fresh">
+                <p class="mb-0"><strong>Nothing is kept in reserve</strong>, because it expires after <t t-out="rule.planning_shelf_life_days"/> day(s).<t t-if="rule.planning_covers_from"> The next order is for the sales from <t t-out="date(rule.planning_covers_from)"/> to <t t-out="date(rule.planning_covers_until)"/>: <t t-out="number(rule.cycle_demand_qty)"/> <t t-out="uom"/>.</t></p>
+            </t>
+
+            <t t-elif="mode != 'manual' and not rule.planning_updated_on">
+                <p class="mb-0"><strong>Not calculated yet.</strong> Click <t t-out="'Train' if mode == 'forecast' else 'Compute'"/>.</p>
+            </t>
+
+            <t t-else="">
+                <p class="mb-1"><strong>When the stock falls below <t t-out="number(rule.product_min_qty, 2)"/> (Min), order up to <t t-out="number(rule.product_max_qty, 2)"/> (Max).</strong></p>
+                <p t-if="mode == 'manual'" class="text-muted mb-0">You entered these quantities. They never change by themselves.</p>
+                <t t-else="">
+                    <ul class="mb-1">
+                        <li>Min = <t t-out="number(rule.lead_demand_qty, 0)"/> used <t t-if="rule.planning_basis">during the <t t-out="number(rule.planning_used_days)"/> days </t>until an order arrives + <t t-out="number(rule.safety_stock_qty, 0)"/> of safety stock, to have enough <t t-out="'%g' % round(100 * rule.planning_used_service_level, 1)"/>% of the time<t t-if="uses_costs"> (calculated from the costs)</t>.</li>
+                        <li>Max = Min + <t t-out="number(rule.cycle_demand_qty, 0)"/> used until the next order.</li>
+                    </ul>
+                    <t t-set="original" t-value="(rule.planning_basis or {}).get('original') if uses_costs else None"/>
+                    <p t-if="original" class="text-muted mb-1">Without the costs and the real delays, it would be Min <t t-out="number(original['min'], 0)"/> and Max <t t-out="number(original['max'], 0)"/>.</p>
+                    <p t-if="rule.planning_status == 'to_compute'" class="text-warning mb-1">The settings changed since this calculation. Click Compute.</p>
+                </t>
+            </t>
+            <details t-if="mode in ('history', 'forecast') and rule.planning_explanation" class="mt-2">
+                <summary class="text-muted">Full calculation</summary>
+                <div class="mt-2" style="white-space: pre-line" t-out="rule.planning_explanation"/>
+            </details>
+        </div>
+    </template>
+
+    <template id="planning_flow_order">
+        <div>
+            <p t-if="mode == 'agent' and not rule.planning_agent_id" class="mb-1">Nothing is ordered until an agent is chosen.</p>
+            <p t-elif="mode == 'agent'" class="mb-1">
+                <t t-if="decision.purchase_order_id">Its last order: <strong t-out="decision.purchase_order_id.sudo().name"/>, <t t-out="number(decision.quantity, 0)"/> <t t-out="uom"/> for <t t-out="money(decision.amount)"/><t t-if="decision.purchase_state in ('draft', 'sent', 'to approve')">, <strong>waiting for someone to confirm it</strong></t>.</t>
+                <t t-else="">The agent creates a request for quotation when it decides to order.</t>
+            </p>
+            <t t-elif="mode">
+                <p class="mb-1" t-if="rule.qty_to_order &gt; 0"><strong>Order <t t-out="number(rule.qty_to_order, 2)"/> <t t-out="uom"/> now.</strong> <t t-if="rule.trigger == 'auto'">The scheduler creates the order.</t><t t-else="">Confirm it in Orders &gt; To Order.</t></p>
+                <p class="mb-1" t-else=""><strong>Nothing to order now.</strong> <t t-if="not is_fresh">With what is on order, the stock will be <t t-out="number(rule.qty_forecast, 2)"/>, above the Min.</t></p>
+            </t>
+            <p t-else="" class="mb-1">Nothing is ordered until a method is chosen.</p>
+            <p t-if="incoming" class="text-muted mb-0">
+                On the way: <t t-foreach="incoming[:4]" t-as="line"><t t-out="number(line['quantity'], 0)"/> (<t t-out="line['reference']"/>, <t t-if="line['confirmed']">expected <t t-out="date(line['date'])"/></t><t t-else="">to confirm</t>)<t t-if="not line_last">, </t></t><t t-if="len(incoming) &gt; 4"> and <t t-out="len(incoming) - 4"/> more</t>.
+            </p>
+        </div>
+    </template>
+
+    <template id="planning_flow">
+        <div class="o_planning_flow">
+            <t t-foreach="[('demand', 'Expected Demand'), ('supply', 'Vendor Delay and Costs'), ('decision', 'Decision and Why'), ('order', 'Order'), ('cost', 'Cost')]" t-as="block">
+                <div class="d-flex gap-3 mb-3">
+                    <div class="o_planning_step" t-out="block_index + 1"/>
+                    <div class="flex-grow-1">
+                        <h4 class="mb-1" t-out="'Manufacturing Delay and Costs' if block[0] == 'supply' and is_built else block[1]"/>
+                        <t t-if="block[0] == 'demand'" t-call="stock_demand_forecast.planning_flow_demand"/>
+                        <t t-elif="block[0] == 'supply'" t-call="stock_demand_forecast.planning_flow_supply"/>
+                        <t t-elif="block[0] == 'decision'" t-call="stock_demand_forecast.planning_flow_decision"/>
+                        <t t-elif="block[0] == 'order'" t-call="stock_demand_forecast.planning_flow_order"/>
+                        <p t-elif="line.is_available" class="mb-0">
+                            About <strong><t t-out="money(line.cost)"/> a day</strong>: <t t-out="money(line.holding)"/> of storage, <t t-out="money(line.stockout)"/> of stockouts and <t t-out="money(line.ordering)"/> of <t t-out="'launches' if is_built else 'orders'"/>. <span class="text-muted">An estimate from the simulator.</span>
+                        </p>
+                        <p t-else="" class="mb-0"><t t-if="rule.product_id.planning_estimate_id.reason" t-out="rule.product_id.planning_estimate_id.reason"/><t t-else="">Not estimated yet.</t></p>
+                        <p t-if="block[0] == 'cost' and rule.product_id.planning_recommended_policy" class="mt-1 mb-0">
+                            Recommended: <strong t-out="rule.product_id.planning_recommended_policy"/>. <span class="text-muted" t-out="rule.product_id.planning_recommendation"/>
+                        </p>
+                    </div>
+                </div>
+            </t>
+        </div>
+    </template>
+</odoo>

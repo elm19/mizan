@@ -11,10 +11,22 @@
             <t t-set-slot="control-panel-buttons">
                 <button t-if="this.data.rows.length" class="btn btn-secondary" t-on-click="() => this.openFigures()">All Figures</button>
             </t>
-            <div t-if="!this.data.rows.length" class="o_view_nocontent">
+            <div t-if="this.data.rows.length or this.data.is_monthly" class="container-fluid pt-3">
+                <ul class="nav nav-tabs">
+                    <li class="nav-item"><button class="nav-link" t-att-class="{ active: !this.data.is_monthly }" t-on-click="() => this.load({ monthly: false })">First Evaluation</button></li>
+                    <li class="nav-item"><button class="nav-link" t-att-class="{ active: this.data.is_monthly }" t-on-click="() => this.load({ monthly: true })">Every Method, Recalculated Monthly</button></li>
+                </ul>
+            </div>
+            <div t-if="this.data.is_monthly and !this.data.rows.length" class="container-fluid py-4">
+                <h2>The methods of the app and the agents, on the same months</h2>
+                <p class="o_comparison_method">What would Sales History and Demand Forecast have cost during the months of the first evaluation, recalculated every month as the app does? It takes a few minutes, in the background, and changes neither the first evaluation nor the method of a product.</p>
+                <p t-if="this.data.monthly_state === 'running'"><strong>It is running.</strong> <a href="#" t-on-click.prevent="() => this.load()">Refresh</a></p>
+                <button t-else="" class="btn btn-primary" t-on-click="() => this.compareMonthly()">Compare</button>
+            </div>
+            <div t-elif="!this.data.rows.length" class="o_view_nocontent">
                 <div class="o_nocontent_help">
                     <p class="o_view_nocontent_smiling_face">No evaluation yet</p>
-                    <p>Select trained agents in Purchasing &gt; Replenishment Agents, then click Evaluate.</p>
+                    <p>Select trained agents in Decisions &gt; Agents, then click Evaluate.</p>
                 </div>
             </div>
             <div t-else="" class="container-fluid overflow-auto py-3">
@@ -36,13 +48,34 @@
                 </div>
 
                 <h2 class="mb-1" t-out="this.title"/>
-                <p class="text-muted o_comparison_method">
+                <div t-if="this.data.is_monthly" class="alert alert-info o_comparison_method" role="alert">
+                    <strong>An additional comparison, not a blind test.</strong> The results of these months were already known when it was designed. From <t t-out="this.formatDate(this.data.date_from)"/> to <t t-out="this.formatDate(this.data.date_to)"/>, Sales History and Demand Forecast are recalculated on the first day and then every month, only from what was known on that date. They face the same demand and the same <t t-out="this.data.runs"/> draws of vendor delays as the agents, whose results are those of the first evaluation.
+                </div>
+                <p t-else="" class="text-muted o_comparison_method">
                     Every policy faced the same demand, from <t t-out="this.formatDate(this.data.date_from)"/> to <t t-out="this.formatDate(this.data.date_to)"/>,
                     months that none of them had seen, with the same <t t-out="this.data.runs"/> draws of vendor delays.
                     Each learnt policy was trained <t t-out="this.data.seeds"/> times.
                 </p>
 
-                <div class="row g-3 mb-3">
+                <div t-if="this.data.is_monthly and this.data.scenario === 'holdout'" class="border rounded p-3 bg-view mb-3">
+                    <h3 class="mb-0">Recommended method</h3>
+                    <p class="text-muted mb-2">The simplest method that is not clearly more expensive than the cheapest one. Only a recommendation: you change the method of a product yourself.</p>
+                    <div class="table-responsive">
+                        <table class="table table-sm mb-0">
+                            <thead><tr><th>Product</th><th>Recommended</th><th>Why</th><th>In use</th></tr></thead>
+                            <tbody>
+                                <tr t-foreach="this.recommendations" t-as="product" t-key="product.id">
+                                    <td class="text-nowrap" t-out="product.name"/>
+                                    <td class="fw-bold" t-out="product.recommended"/>
+                                    <td t-out="product.recommendation"/>
+                                    <td t-out="product.method_in_use"/>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div t-if="!this.data.is_monthly" class="row g-3 mb-3">
                     <div t-foreach="this.agents" t-as="agent" t-key="agent.policy" class="col-12 col-md-4">
                         <div class="border rounded p-3 bg-view h-100">
                             <div class="text-muted"><t t-out="agent.label"/>: cost against the Min-Max</div>

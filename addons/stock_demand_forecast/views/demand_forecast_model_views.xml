@@ -98,7 +98,7 @@
             <search>
                 <field name="name"/>
                 <field name="description"/>
-                <filter string="Reinforcement Learning" name="reinforcement" domain="[('category', '=', 'reinforcement')]"/>
+                <filter string="Learnt by Trial and Error" name="reinforcement" domain="[('category', '=', 'reinforcement')]"/>
                 <filter string="Statistics" name="statistics" domain="[('category', '=', 'statistics')]"/>
                 <separator/>
                 <filter string="Archived" name="inactive" domain="[('active', '=', False)]"/>
@@ -119,5 +119,4 @@
         </field>
     </record>
 
-    <menuitem id="menu_demand_forecast_model" action="action_demand_forecast_model" parent="menu_demand_planning_config" sequence="10"/>
 </odoo>

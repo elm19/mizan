@@ -17,6 +17,10 @@
                             <label for="planning_service_level" class="col-lg-5 o_light_label"/>
                             <field name="planning_service_level" widget="percentage"/>
                         </div>
+                        <div class="o_row">
+                            <field name="planning_use_costs" class="oe_inline"/>
+                            <label for="planning_use_costs" string="New products: use costs and real delays"/>
+                        </div>
                         <div class="row">
                             <label for="planning_model_id" class="col-lg-5 o_light_label"/>
                             <field name="planning_model_id" options="{'no_create': True}" placeholder="First model of the list"/>

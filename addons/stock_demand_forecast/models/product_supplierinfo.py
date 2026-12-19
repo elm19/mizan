@@ -6,7 +6,7 @@ from odoo import api, fields, models
 MIN_RECEIPTS = 5
 LEAD_TIME_SOURCES = [
     ('observed', 'Real Receipts'),
-    ('configured', 'Configured Delay'),
+    ('configured', 'Promised Delay'),
 ]
 
 
@@ -29,10 +29,10 @@ class ProductSupplierinfo(models.Model):
     lead_source = fields.Selection(
         LEAD_TIME_SOURCES, 'Based On', compute='_compute_lead_time',
         help=f"Real Receipts: from {MIN_RECEIPTS} receipts on, the real delays are used.\n"
-             "Configured Delay: until then, the lead time entered on the vendor is used.")
+             "Promised Delay: until then, the delay entered on the vendor is used.")
     lead_used_days = fields.Float(
-        'Lead Time Used', compute='_compute_lead_time', digits=(16, 1),
-        help="The average of the real delays, or the configured one when there are too few receipts.")
+        'Delay Used', compute='_compute_lead_time', digits=(16, 1),
+        help="The average of the real delays, or the promised one when there are too few receipts.")
 
     @api.depends_context('company')
     @api.depends('partner_id', 'product_id', 'product_tmpl_id', 'company_id', 'delay')
@@ -93,6 +93,8 @@ class ProductProduct(models.Model):
             ('location_dest_id.usage', 'in', ('internal', 'transit')),
             ('origin_returned_move_id', '=', False),
         ], order='date, id')
+        # A calculation as of a past day does not know the receipts that followed.
+        known_until = fields.Date.to_date(self.env.context.get('planning_today'))
         receipts = {}
         for move in moves:
             order = move.purchase_line_id.order_id
@@ -100,6 +102,8 @@ class ProductProduct(models.Model):
             # The same product on several lines of an order is received once.
             receipt = order, move.picking_id or move
             date = company._get_planning_date(move.date)
+            if known_until and date >= known_until:
+                continue
             days = max((date - company._get_planning_date(order.date_approve)).days, 0)
             receipts.setdefault(key, {}).setdefault(receipt, (date, days))
         return {key: list(found.values()) for key, found in receipts.items()}

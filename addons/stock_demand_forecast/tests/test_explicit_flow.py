@@ -304,7 +304,7 @@ class TestExplicitFlow(PlanningCommon):
         self.assertEqual((policy['cycle_days'], policy['service_level']), (7, 0.95))
         self.assertEqual(policy['protection_days'], rule._get_protection_days())
         self.assertGreater(policy['replay']['policy']['served'], 0.9)
-        self.assertIn('agent decided', rule.planning_explanation)
+        self.assertIn('learnt the Min and the Max by itself', rule.planning_explanation)
         low = policy['min_days']
         rule.planning_service_level = 0.995
         self.assertEqual(rule.planning_status, 'to_train')
@@ -320,7 +320,7 @@ class TestExplicitFlow(PlanningCommon):
         }}}
         forecast.parameters = poor
         rule.run_planning()
-        self.assertIn('instead of the agent', rule.planning_explanation)
+        self.assertIn('instead of the learnt Min and Max', rule.planning_explanation)
         # For a component, only the prediction is used.
         self._create_boms()
         self._plan(self.leg, mode='forecast', model_id=model.id, frequency='week')

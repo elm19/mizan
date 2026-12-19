@@ -108,5 +108,4 @@
         </field>
     </record>
 
-    <menuitem id="menu_replenishment_decision" action="action_replenishment_decision" parent="menu_demand_purchasing" sequence="40"/>
 </odoo>

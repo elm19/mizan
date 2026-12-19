@@ -3,6 +3,8 @@
     python3 -m rl.worker train DIRECTORY
     python3 -m rl.worker decide DIRECTORY
     python3 -m rl.worker evaluate DIRECTORY
+    python3 -m rl.worker compare DIRECTORY
+    python3 -m rl.worker estimate DIRECTORY
 
 It reads `job.json` in the directory, and writes there:
 
@@ -91,6 +93,64 @@ def evaluate(directory, job):
     return {'lines': lines, 'duration': time.monotonic() - started}
 
 
+def compare(directory, job):
+    from .comparison import compare_schedules
+
+    started = time.monotonic()
+    result = compare_schedules(
+        job, lambda progress: write_json(directory / 'progress.json', {'progress': round(progress * 0.97, 3)}))
+    return {**result, 'duration': time.monotonic() - started}
+
+
+def estimate(directory, job):
+    """Play every method of some products. For a product, they all meet the same demand and delays:
+    same dataset, same seed."""
+    from datetime import date
+    from statistics import fmean
+
+    from .policies import evaluate, min_max_policy, supervised_agent_policy
+
+    started = time.monotonic()
+
+    def play(dataset, method):
+        minimum = dataset['min_quantity']
+        if 'model' in method:
+            # Only here: they take seconds to load, and most products have no agent.
+            import torch
+            from tools.replenishment_dataset import get_outlook
+
+            from .training import load_model
+
+            torch.set_num_threads(1)
+            first, _end = dataset['estimate']
+            dataset['forecast'] = get_outlook(
+                dataset['demand'], date.fromisoformat(dataset['start']), fmean(dataset['lead_times']['training']),
+                first_day=first)
+            model = load_model(
+                (directory / method['model']).read_bytes(), method['algorithm'], dataset, method['settings'])
+            policy = supervised_agent_policy(model, method['levels'], minimum)
+        else:
+            policy = min_max_policy(*method['levels'], minimum)
+        return evaluate(
+            dataset, policy, 'estimate', job['runs'], replay=False, observe='model' in method)
+
+    products = []
+    for index, product in enumerate(job['products']):
+        results = []
+        for method in product['methods']:
+            if 'reason' in method:
+                results.append({})
+                continue
+            try:
+                results.append(play(product['dataset'], method))
+            except Exception as error:  # noqa: BLE001 - the other methods have nothing to do with it
+                traceback.print_exc()
+                results.append({'error': f"{type(error).__name__}: {error}"})
+        products.append(results)
+        write_json(directory / 'progress.json', {'progress': round((index + 1) / len(job['products']), 3)})
+    return {'products': products, 'duration': time.monotonic() - started}
+
+
 def main(command, directory):
     try:
         os.nice(10)  # the users of Odoo come first
@@ -99,7 +159,8 @@ def main(command, directory):
     directory = Path(directory)
     try:
         job = json.loads((directory / 'job.json').read_text(encoding='utf-8'))
-        result = {'train': train, 'decide': decide, 'evaluate': evaluate}[command](directory, job)
+        commands = {'train': train, 'decide': decide, 'evaluate': evaluate, 'compare': compare, 'estimate': estimate}
+        result = commands[command](directory, job)
     except BaseException as error:
         traceback.print_exc()
         write_json(directory / 'result.json', {'error': f"{type(error).__name__}: {error}"})
