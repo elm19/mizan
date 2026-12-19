@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-name="mizan_copilot.CopilotPanel">
+        <div class="o_mizan_copilot" t-att-class="{ o_action: this.props.action }">
+            <ControlPanel t-if="this.props.action"/>
+            <div class="o_mizan_copilot_content overflow-auto">
+                <div class="container-lg py-3">
+
+                    <div class="o_mizan_health mb-3" role="status">
+                        <t t-if="this.state.healthError">
+                            <span class="badge text-bg-danger me-2">Copilote indisponible</span>
+                            <span t-out="this.state.healthError"/>
+                        </t>
+                        <t t-elif="this.state.health">
+                            <t t-set="choice" t-value="this.state.health.choice"/>
+                            <span class="badge text-bg-success me-2">Copilote prêt</span>
+                            <span class="o_mizan_engine" t-att-class="choice.api ? 'badge text-bg-warning text-wrap text-start' : ''"
+                                  t-out="choice.label"/>
+                            · <span class="o_mizan_model" t-out="choice.model"/>
+                        </t>
+                        <span t-else="" class="text-muted">Connexion au copilote…</span>
+                    </div>
+
+                    <div class="o_mizan_context row mb-2">
+                        <div class="col-md-6 o_mizan_product">
+                            <label class="form-label">Article</label>
+                            <RecordSelector resModel="'product.product'" resId="this.state.productId"
+                                            fieldString="'Article'" placeholder="'Choisir un article'"
+                                            update.bind="this.updateProduct"/>
+                        </div>
+                        <div class="col-md-6 o_mizan_supplier">
+                            <label class="form-label">Fournisseur</label>
+                            <RecordSelector resModel="'res.partner'" resId="this.state.supplierId"
+                                            context="this.supplierContext"
+                                            fieldString="'Fournisseur'" placeholder="'Choisir un fournisseur'"
+                                            update.bind="this.updateSupplier"/>
+                        </div>
+                    </div>
+
+                    <div class="o_mizan_presets d-flex flex-wrap gap-2 mb-3">
+                        <button t-foreach="this.state.presets" t-as="preset" t-key="preset.preset_id" type="button"
+                                class="o_mizan_preset btn btn-outline-primary btn-sm text-start"
+                                t-on-click="() => this.askPreset(preset)" t-out="preset.question"/>
+                        <span t-if="this.state.presetsError" class="text-danger" t-out="this.state.presetsError"/>
+                    </div>
+
+                    <div class="o_mizan_ask mb-3">
+                        <label class="form-label" for="mizan_question">Question</label>
+                        <textarea id="mizan_question" class="form-control mb-2" rows="3" maxlength="1000"
+                                  placeholder="Poser une question sur les achats, les ventes ou le stock, ou demander une fiche : commande P00012"
+                                  t-model.proxy="this.state.question" t-on-keydown="this.onKeydown"
+                                  t-on-focus="() => this.loadHealth()"/>
+                        <button type="button" class="o_mizan_submit btn btn-primary" t-att-disabled="!this.canAsk"
+                                title="Ctrl+Entrée" t-on-click="this.askQuestion">Demander</button>
+                    </div>
+
+                    <t t-foreach="this.state.entries" t-as="entry" t-key="entry.id">
+                        <CopilotRecord t-if="entry.answer?.fiches" entry="entry" report.bind="this.report"/>
+                        <CopilotAnswer t-else="" entry="entry" report.bind="this.report"/>
+                    </t>
+                </div>
+            </div>
+        </div>
+    </t>
+
+</templates>

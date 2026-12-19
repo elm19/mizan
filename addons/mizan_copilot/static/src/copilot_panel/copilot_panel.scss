@@ -1,0 +1,31 @@
+.o_mizan_copilot {
+    &.o_action {
+        height: 100%;
+        display: flex;
+        flex-flow: column nowrap;
+    }
+
+    .o_mizan_copilot_content {
+        flex: 1 1 auto;
+        min-height: 0;
+    }
+
+    .o_mizan_chart {
+        height: 18rem;
+    }
+
+    .o_mizan_table {
+        max-height: 24rem;
+        overflow: auto;
+
+        thead th {
+            position: sticky;
+            top: 0;
+        }
+    }
+
+    .o_mizan_sql {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+    }
+}

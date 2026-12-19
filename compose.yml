@@ -36,6 +36,55 @@ services:
       retries: 5
     restart: unless-stopped
 
+  # Mizan Copilot: the AI service that the addon mizan_copilot calls at http://copilot-service:8010.
+  copilot-service:
+    build:
+      context: .
+      dockerfile: copilot_service/Dockerfile.standalone
+    image: mizan/copilot-service:local
+    container_name: mizan-copilot-service
+    depends_on:
+      db:
+        condition: service_healthy
+      copilot-registry:
+        condition: service_healthy
+    environment:  # only what it needs: never DB_PASSWORD, the superuser of Odoo
+      MIZAN_COPILOT_TOKEN: ${MIZAN_COPILOT_TOKEN}
+      MIZAN_COPILOT_DSN: ${MIZAN_COPILOT_DSN}
+      MIZAN_COPILOT_DB: db
+      MIZAN_COPILOT_MODE: ${MIZAN_COPILOT_MODE:-local}
+      MIZAN_COPILOT_API_WAIT: "30"  # seconds: waits out the limit per minute of Groq instead of failing
+      MIZAN_OLLAMA_HOST: http://host.docker.internal:11434  # if Ollama is installed on this computer
+      GROQ_API_KEY: ${GROQ_API_KEY}
+      MIZAN_COPILOT_ODOO_URL: http://odoo:8069
+      MIZAN_REGISTRY_HOST: copilot-registry
+      MIZAN_REGISTRY_PORT: "5432"
+      MIZAN_REGISTRY_PASSWORD: ${MIZAN_REGISTRY_PASSWORD}
+    ports:
+      - "127.0.0.1:8010:8010"
+    volumes:
+      - copilot-journal:/app/outputs/copilote
+    restart: unless-stopped
+
+  # The log of the questions, answers and reports of the copilot, apart from the database of Odoo.
+  copilot-registry:
+    image: postgres:17
+    container_name: mizan-copilot-registry
+    environment:
+      POSTGRES_USER: mizan_registre
+      POSTGRES_DB: copilot_registry
+      POSTGRES_PASSWORD: ${MIZAN_REGISTRY_PASSWORD}
+    volumes:
+      - copilot-registry:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mizan_registre -d copilot_registry"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
 volumes:
   odoo-data:
   db-data:
+  copilot-registry:
+  copilot-journal:

@@ -1,0 +1,8 @@
+*
+!copilot_service/pyproject.toml
+!copilot_service/mizan_text2sql
+!copilot_service/migrations
+!copilot_service/registry
+!eval/text2sql/dev.jsonl
+!eval/text2sql/corrections.jsonl
+**/__pycache__

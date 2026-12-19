@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-name="mizan_copilot.CopilotRecord">
+        <t t-set="entry" t-value="this.props.entry"/>
+        <t t-set="answer" t-value="entry.answer"/>
+        <div class="o_mizan_answer o_mizan_record card mb-3">
+            <div class="card-body">
+                <h5 class="o_mizan_question text-prewrap" t-out="entry.question"/>
+                <div t-if="answer.fiches.length" class="o_mizan_rights text-muted mb-2">
+                    Fiche d'Odoo, lue avec vos droits
+                </div>
+                <div t-if="answer.message" class="o_mizan_message alert py-2" role="status"
+                     t-att-class="answer.fiches.length ? 'alert-info' : 'alert-warning'" t-out="answer.message"/>
+                <div t-foreach="answer.fiches" t-as="fiche" t-key="fiche.id" class="o_mizan_fiche mb-3">
+                    <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                        <h6 class="o_mizan_title mb-0" t-out="fiche.titre"/>
+                        <button type="button" class="o_mizan_open btn btn-primary btn-sm text-nowrap"
+                                t-on-click="() => this.open(fiche)">Ouvrir dans Odoo</button>
+                    </div>
+                    <dl class="o_mizan_fields row row-cols-1 row-cols-md-2 g-2 mb-2">
+                        <div t-foreach="fiche.champs" t-as="champ" t-key="champ.nom" class="col d-flex gap-2">
+                            <dt class="text-muted fw-normal" t-out="champ.libelle"/>
+                            <dd class="mb-0 fw-bold text-break" t-out="this.format(champ)"/>
+                        </div>
+                    </dl>
+                    <div t-if="fiche.lignes.length" class="o_mizan_table table-responsive border">
+                        <table class="table table-sm table-striped mb-0">
+                            <thead>
+                                <tr>
+                                    <th t-foreach="fiche.lignes[0]" t-as="colonne" t-key="colonne.nom"
+                                        t-att-class="{ 'text-end': this.isNumeric(colonne) }" t-out="colonne.libelle"/>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr t-foreach="fiche.lignes" t-as="ligne" t-key="ligne_index">
+                                    <td t-foreach="ligne" t-as="cellule" t-key="cellule.nom"
+                                        t-att-class="{ 'text-end': this.isNumeric(cellule) }"
+                                        t-out="this.format(cellule)"/>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div t-if="fiche.lignes_tronquees" class="o_mizan_truncated text-warning-emphasis">
+                        Les 50 premières lignes seulement : ouvrir la fiche dans Odoo pour voir les autres
+                    </div>
+                </div>
+                <div class="fw-bold mt-3">Appel exécuté</div>
+                <pre class="o_mizan_sql border rounded p-2 mb-0"><code t-out="answer.appel"/></pre>
+                <div class="d-flex align-items-center justify-content-between mt-2">
+                    <span class="o_mizan_details small text-muted" t-out="this.details"/>
+                    <button type="button" class="o_mizan_report btn btn-secondary btn-sm"
+                            t-on-click="() => this.props.report(entry)">Signaler</button>
+                </div>
+            </div>
+        </div>
+    </t>
+
+</templates>

@@ -1,0 +1,73 @@
+# Service du copilote et son registre, chacun dans son conteneur (plan HITL-02-CP-06, lot 3, décisions 12 et 14).
+#
+# Depuis Mizan/, la base d'Odoo (../odoo) et Ollama (docker-compose.ollama.yml) démarrés :
+#   $env:MIZAN_CODE_COMMIT = git describe --always --dirty --abbrev=7   # version du code, « -dirty » si modifié
+#   $env:MIZAN_COPILOT_DB = "mizan20_hist"                   # facultatif : mizan20 par défaut
+#   docker compose --env-file .env -f copilot_service/docker-compose.yml up -d --build
+#   docker compose --env-file .env -f copilot_service/docker-compose.yml down    # sans -v : le registre reste
+#
+# Secrets : jamais écrits ici ni dans l'image. Le service les lit dans ../.env (env_file, tel quel) ; le
+# registre ne reçoit que son mot de passe, par l'interpolation de --env-file .env. Ne jamais lancer
+# « docker compose config » ni « docker inspect » sur ces conteneurs : ils affichent les valeurs.
+#
+# Ports publiés sur 127.0.0.1 seulement : 8010 pour le service, 5434 pour le registre. Le service joint la base
+# d'Odoo (127.0.0.1:5433 sur le poste) et Ollama (127.0.0.1:11435) par host.docker.internal ; sous Linux,
+# extra_hosts le définit (host-gateway).
+#
+# Environnement de développement de Marc. Pour déployer toute la suite par une seule commande : compose.yaml
+# à la racine du dépôt (plan DEP-01, README, « Déploiement »).
+
+name: mizan-copilote
+
+services:
+  copilot-service:
+    build:
+      context: ..
+      dockerfile: copilot_service/Dockerfile
+      args:
+        CODE_COMMIT: ${MIZAN_CODE_COMMIT:-inconnue}
+    image: mizan/copilot-service:0.1.0
+    container_name: mizan-copilot-service
+    env_file:
+      - path: ../.env
+        format: raw  # ni guillemets retirés, ni $ interprété ; écrire CLE=valeur, sans espace autour de =
+    environment:
+      MIZAN_COPILOT_DB: ${MIZAN_COPILOT_DB:-mizan20}
+      MIZAN_COPILOT_DB_HOST: host.docker.internal  # remplace 127.0.0.1 dans MIZAN_COPILOT_DSN, sans la recopier
+      MIZAN_OLLAMA_HOST: http://host.docker.internal:11435
+      MIZAN_COPILOT_ODOO_URL: http://host.docker.internal:8069  # ses fiches, par JSON-2 (CP-08)
+      MIZAN_REGISTRY_HOST: copilot-registry
+      MIZAN_REGISTRY_PORT: "5432"
+      MIZAN_COPILOT_SEC06_JOURNAL: /app/outputs/copilote/sec06-journal.jsonl
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:8010:8010"
+    volumes:
+      - copilot-journal:/app/outputs/copilote
+    depends_on:
+      copilot-registry:
+        condition: service_healthy
+    restart: "no"
+
+  copilot-registry:
+    image: postgres:16.15
+    container_name: mizan-copilot-registry
+    environment:
+      POSTGRES_USER: mizan_registre
+      POSTGRES_DB: copilot_registry
+      POSTGRES_PASSWORD: ${MIZAN_REGISTRY_PASSWORD:?MIZAN_REGISTRY_PASSWORD absente - lancer avec --env-file .env}
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - copilot-registry:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mizan_registre -d copilot_registry"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: "no"
+
+volumes:
+  copilot-registry:
+  copilot-journal:

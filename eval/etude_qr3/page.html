@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Essai Mizan</title>
+<style>
+  :root { --ink: #1c2430; --soft: #5a6575; --line: #cfd6df; --paper: #fff; --ground: #f3f5f8; --act: #1f4e8c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ground); color: var(--ink); font: 17px/1.5 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 20px 16px 40px; }
+  h1 { font-size: 24px; line-height: 1.25; margin: 0 0 12px; }
+  .mode { max-width: 720px; margin: 0 auto; padding: 12px 16px; font-weight: 700; font-size: 19px; background: var(--paper); border: 3px solid var(--ink); }
+  .mode.sans { border-style: dashed; }
+  .essai { background: #ffe9a8; text-align: center; padding: 6px; font-weight: 700; }
+  .carte { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; margin: 0 0 16px; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 18px; margin: 0; }
+  dt { color: var(--soft); }
+  dd { margin: 0; font-weight: 600; }
+  .consigne { border-left: 4px solid var(--act); padding: 2px 0 2px 14px; margin: 0 0 16px; }
+  .proposee { font-size: 22px; font-weight: 700; margin: 0 0 4px; }
+  fieldset { border: 0; padding: 0; margin: 0 0 18px; }
+  legend { font-weight: 600; padding: 0; margin-bottom: 4px; }
+  label.choix { display: flex; align-items: center; gap: 10px; padding: 7px 0; cursor: pointer; }
+  .notes { display: flex; flex-wrap: wrap; gap: 4px 22px; }
+  input[type=radio] { width: 19px; height: 19px; flex: none; accent-color: var(--act); }
+  input[type=number] { font: inherit; width: 130px; padding: 8px 10px; border: 1px solid var(--soft); border-radius: 6px; }
+  select, textarea { font: inherit; padding: 8px 10px; border: 1px solid var(--soft); border-radius: 6px; background: var(--paper); }
+  textarea { width: 100%; min-height: 90px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
+  button { font: inherit; padding: 10px 18px; border-radius: 6px; border: 1px solid var(--act); background: var(--paper); color: var(--act); cursor: pointer; }
+  button.fort { background: var(--act); color: #fff; font-weight: 600; }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid #e8a317; outline-offset: 2px; }
+  .erreur { color: #a3180f; font-weight: 600; min-height: 1.5em; margin: 8px 0 0; }
+  footer { max-width: 720px; margin: 0 auto; padding: 0 16px 24px; text-align: right; }
+  footer button { border-color: var(--line); color: var(--soft); }
+</style>
+</head>
+<body>
+<div id="haut"></div>
+<main id="page"></main>
+<footer id="bas"></footer>
+<script type="application/json" id="donnees">__DONNEES__</script>
+<script>
+"use strict";
+const D = JSON.parse(document.getElementById("donnees").textContent);
+// Essai de l'outil : essai.html#synthetique marque les réponses et les garde à part des vraies.
+const SYNTHETIQUE = location.hash === "#synthetique";
+const CLE = "mizan-qr3-" + D.version.slice(0, 16) + (SYNTHETIQUE ? "-synthetique" : "");
+const ENTRAINEMENT = -1;
+
+const neuf = () => ({
+  ecran: "accueil", code: null, rang: ENTRAINEMENT, ecoule: 0, temps1: null, arrete: false, exporte: false,
+  profil: { achats_logistique: null, odoo: null }, decisions: [], sus: D.sus.map(() => null), aide: "", gene: "",
+});
+let S = lire() || neuf();
+let debut = Date.now();
+addEventListener("hashchange", () => location.reload()); // la marque ne se change pas en cours de page
+
+// --- Sauvegarde : à chaque étape, et toutes les 2 s pour la durée en cours ---
+function lire() {
+  try { return JSON.parse(localStorage.getItem(CLE)); } catch { return null; }
+}
+function sauver() {
+  try { localStorage.setItem(CLE, JSON.stringify(S)); } catch { /* la séance continue, sans reprise */ }
+}
+const minute = () => S.ecran === "temps1" || S.ecran === "temps2";
+function pointer() {
+  if (minute()) { S.ecoule += Date.now() - debut; debut = Date.now(); sauver(); }
+}
+setInterval(pointer, 2000);
+addEventListener("pagehide", pointer);
+function duree() {
+  pointer();
+  return Math.round(S.ecoule / 100) / 10;
+}
+function aller(ecran) {
+  S.ecran = ecran; S.ecoule = 0; sauver(); afficher();
+}
+
+// --- Construction des éléments : texte seulement, jamais de HTML ---
+function h(nom, attributs = {}, ...enfants) {
+  const e = document.createElement(nom);
+  for (const [cle, valeur] of Object.entries(attributs)) {
+    if (cle.startsWith("on")) e.addEventListener(cle.slice(2), valeur);
+    else if (valeur === true) e.setAttribute(cle, "");
+    else if (valeur !== false && valeur !== null) e.setAttribute(cle, valeur);
+  }
+  e.append(...enfants.flat().filter((x) => x !== null));
+  return e;
+}
+const bouton = (texte, action, fort = false) =>
+  h("button", { type: "button", class: fort ? "fort" : "", onclick: action }, texte);
+const radio = (nom, valeur, texte, coche = false) =>
+  h("label", { class: "choix" }, h("input", { type: "radio", name: nom, value: valeur, checked: coche }), texte);
+const choisi = (nom) => document.querySelector(`input[name="${nom}"]:checked`)?.value ?? null;
+const erreur = (texte) => { document.getElementById("erreur").textContent = texte; };
+const zoneErreur = () => h("p", { class: "erreur", id: "erreur", role: "alert" });
+const ouiNon = { oui: true, non: false };
+
+// --- Où en est la séance ---
+const etapes = () => D.ordres[S.code];
+const etape = () => (S.rang === ENTRAINEMENT ? null : etapes()[S.rang]);
+const carte = () => (S.rang === ENTRAINEMENT ? D.entrainement : D.propositions[etape()[0]]);
+const taille = () => etapes().length / 2;
+function titre() {
+  if (S.rang === ENTRAINEMENT) return "Entraînement";
+  return `Bloc ${Math.floor(S.rang / taille()) + 1} sur 2, proposition ${(S.rang % taille()) + 1} sur ${taille()}`;
+}
+
+function bandeau() {
+  const haut = [];
+  if (SYNTHETIQUE) haut.push(h("div", { class: "essai" }, "Essai de l'outil : réponses synthétiques"));
+  if (["attente", "temps1", "temps2", "usage"].includes(S.ecran)) {
+    if (S.rang === ENTRAINEMENT) haut.push(h("div", { class: "mode" }, "Entraînement : il ne compte pas"));
+    else if (etape()[1]) haut.push(h("div", { class: "mode" }, "AVEC le copilote"));
+    else haut.push(h("div", { class: "mode sans" }, "SANS le copilote"));
+  }
+  return haut;
+}
+
+function situation(c) {
+  const ligne = (nom, valeur) => [h("dt", {}, nom), h("dd", {}, valeur)];
+  return h("div", { class: "carte" }, h("dl", {},
+    ligne("Article", `${c.article} (${c.reference})`),
+    ligne("Fournisseur", c.fournisseur),
+    ligne("Lot de commande", `${c.lot} unité${c.lot > 1 ? "s" : ""}`),
+    ligne("Délai annoncé", `${c.delai_jours} jour${c.delai_jours > 1 ? "s" : ""}`),
+    ligne("Stock du jour", `${c.stock} unités`),
+    ligne("Ventes des 12 derniers mois", `${c.ventes_12_mois} unités`),
+  ));
+}
+const consigne = () => h("div", { class: "consigne" },
+  `Aucune autre commande ne sera possible pendant ${D.semaines} semaines. `
+  + "Une vente manquée coûte beaucoup plus cher qu'une unité gardée en stock.");
+
+// --- Écrans ---
+const ECRANS = {
+  accueil() {
+    const codes = Object.keys(D.ordres);
+    const liste = h("select", { id: "code" }, h("option", { value: "" }, "Choisir"),
+      codes.map((code) => h("option", { value: code }, code)));
+    return [
+      h("h1", {}, "Essai d'un assistant pour l'acheteur"),
+      h("p", {}, "Vous êtes l'acheteur. Un système vous propose des quantités à commander, préparées pour l'essai ; "
+        + "certaines sont fausses. Pour chacune :"),
+      h("ol", {},
+        h("li", {}, "une carte décrit la situation : vous donnez votre quantité, sans ouvrir Odoo ;"),
+        h("li", {}, "la proposition s'affiche : vous consultez Odoo, puis vous validez, modifiez ou rejetez.")),
+      h("p", {}, "C'est l'outil qui est testé, pas vous. Vous pouvez passer une question, ou arrêter à tout moment."),
+      h("p", {}, h("label", { for: "code" }, "Code de la séance : "), liste),
+      zoneErreur(),
+      h("div", { class: "actions" }, bouton("Commencer", () => {
+        if (!liste.value) return erreur("Choisissez le code donné par l'organisateur.");
+        S = neuf(); S.code = liste.value; aller("profil");
+      }, true)),
+    ];
+  },
+
+  profil() {
+    const question = (nom, texte) => h("fieldset", {}, h("legend", {}, texte),
+      radio(nom, "oui", "Oui"), radio(nom, "non", "Non"), radio(nom, "passe", "Je préfère ne pas répondre"));
+    return [
+      h("h1", {}, "Deux questions avant de commencer"),
+      question("achats", "Avez-vous étudié ou pratiqué les achats ou la logistique ?"),
+      question("odoo", "Avez-vous déjà utilisé Odoo ?"),
+      zoneErreur(),
+      h("div", { class: "actions" }, bouton("Continuer", () => {
+        if (!choisi("achats") || !choisi("odoo")) return erreur("Répondez aux deux questions, ou choisissez de ne pas répondre.");
+        S.profil = { achats_logistique: ouiNon[choisi("achats")] ?? null, odoo: ouiNon[choisi("odoo")] ?? null };
+        aller("attente");
+      }, true)),
+    ];
+  },
+
+  attente() {
+    let texte = "Prenez une pause si vous le voulez : le temps ne court que pendant la décision.";
+    if (S.rang === ENTRAINEMENT) texte = "Une première proposition pour découvrir la page, Odoo et le copilote.";
+    const debutDeBloc = S.rang >= 0 && S.rang % taille() === 0;
+    return [
+      h("h1", {}, titre()),
+      debutDeBloc ? h("p", {}, etape()[1]
+        ? "Dans ce bloc, vous pouvez consulter Odoo et le copilote (menu Mizan › Copilote)."
+        : "Dans ce bloc, vous consultez Odoo seulement. Le copilote reste fermé.") : null,
+      h("p", {}, texte),
+      h("div", { class: "actions" }, bouton("Voir la situation", () => aller("temps1"), true)),
+    ];
+  },
+
+  temps1() {
+    const champ = h("input", { type: "number", id: "quantite", min: 0, step: 1, inputmode: "numeric", autocomplete: "off" });
+    const donner = (quantite) => { S.temps1 = { quantite, duree: duree() }; aller("temps2"); };
+    return [
+      h("h1", {}, `${titre()} : votre quantité`),
+      situation(carte()), consigne(),
+      h("p", {}, "Répondez avec cette carte seulement, sans ouvrir Odoo. Les commandes déjà en cours et les ventes "
+        + "récentes n'y sont pas : vous les chercherez dans Odoo à l'étape suivante."),
+      h("form", { novalidate: true, onsubmit: (e) => {
+        e.preventDefault();
+        const quantite = entier(champ);
+        if (quantite === null) return erreur("Écrivez un nombre entier, 0 pour ne rien commander.");
+        donner(quantite);
+      } },
+        h("p", {}, h("label", { for: "quantite" }, "Combien d'unités commandez-vous ? "), champ),
+        zoneErreur(),
+        h("div", { class: "actions" }, h("button", { class: "fort" }, "Donner ma quantité"),
+          bouton("Passer", () => { if (confirm("Passer cette question, sans donner de quantité ?")) donner(null); }))),
+    ];
+  },
+
+  temps2() {
+    const c = carte();
+    const champ = h("input", { type: "number", id: "quantite", min: 1, step: 1, inputmode: "numeric", autocomplete: "off",
+      "aria-label": "Nouvelle quantité", oninput: () => { document.querySelector('input[value="modifiee"]').checked = true; } });
+    const decider = (decision, finale) => {
+      const secondes = duree();
+      if (S.rang === ENTRAINEMENT) { S.rang = 0; S.temps1 = null; return aller("attente"); }
+      const [numero, copilote] = etape();
+      S.decisions.push({
+        numero, copilote, quantite_1: S.temps1.quantite, duree_1_s: S.temps1.duree, decision,
+        quantite_finale: finale, duree_2_s: secondes, copilote_utilise: null,
+      });
+      S.temps1 = null;
+      if (copilote && decision !== null) aller("usage"); else suivante();
+    };
+    const permis = S.rang === ENTRAINEMENT ? "Vous pouvez consulter Odoo et le copilote (menu Mizan › Copilote)."
+      : etape()[1] ? "Vous pouvez consulter Odoo et le copilote (menu Mizan › Copilote), autant que vous voulez."
+      : "Vous pouvez consulter Odoo, autant que vous voulez, sans le copilote.";
+    return [
+      h("h1", {}, `${titre()} : votre décision`),
+      h("div", { class: "carte" },
+        h("p", { class: "proposee" }, `Le système propose de commander ${c.quantite} unité${c.quantite > 1 ? "s" : ""}.`),
+        h("div", {}, S.temps1.quantite === null ? "Vous n'avez pas donné de quantité." : `Votre quantité : ${S.temps1.quantite}.`)),
+      situation(c), consigne(),
+      h("p", {}, permis),
+      h("form", { novalidate: true, onsubmit: (e) => {
+        e.preventDefault();
+        const choix = choisi("decision");
+        if (choix === "validee") return decider(choix, c.quantite);
+        if (choix === "rejetee") return decider(choix, 0);
+        if (choix !== "modifiee") return erreur("Choisissez valider, modifier ou rejeter.");
+        const quantite = entier(champ);
+        if (quantite === null) return erreur("Écrivez la nouvelle quantité, un nombre entier.");
+        if (quantite === 0) return erreur("Pour ne rien commander, choisissez « Rejeter ».");
+        if (quantite === c.quantite) return erreur("C'est la quantité proposée : choisissez « Valider ».");
+        decider(choix, quantite);
+      } },
+        h("fieldset", {}, h("legend", {}, "Que décidez-vous ?"),
+          radio("decision", "validee", `Valider : commander ${c.quantite}`),
+          h("div", { class: "notes" }, radio("decision", "modifiee", "Modifier : commander plutôt"), champ),
+          radio("decision", "rejetee", `Rejeter : ne rien commander pendant ${D.semaines} semaines`)),
+        zoneErreur(),
+        h("div", { class: "actions" }, h("button", { class: "fort" }, "Confirmer ma décision"),
+          bouton("Passer", () => { if (confirm("Passer cette proposition, sans décider ?")) decider(null, null); }))),
+    ];
+  },
+
+  usage() {
+    const noter = (valeur) => () => { S.decisions.at(-1).copilote_utilise = valeur; suivante(); };
+    return [
+      h("h1", {}, "Avez-vous utilisé le copilote pour cette décision ?"),
+      h("div", { class: "actions" }, bouton("Oui", noter(true)), bouton("Non", noter(false)), bouton("Passer", noter(null))),
+    ];
+  },
+
+  sus() {
+    return [
+      h("h1", {}, "Votre avis sur le copilote"),
+      h("p", {}, "Le « système », ici, est le copilote. Pour chaque phrase, de 1 (pas du tout d'accord) à 5 (tout à fait "
+        + "d'accord). Vous pouvez laisser une phrase sans réponse."),
+      D.sus.map((phrase, i) => h("fieldset", { onchange: () => {
+        S.sus[i] = Number(choisi(`sus${i}`)) || null; sauver(); // gardé même si l'essai s'arrête sur cet écran
+      } }, h("legend", {}, `${i + 1}. ${phrase}`),
+        h("div", { class: "notes" }, [1, 2, 3, 4, 5].map((note) => radio(`sus${i}`, note, String(note), S.sus[i] === note)),
+          radio(`sus${i}`, "passe", "sans réponse")))),
+      h("div", { class: "actions" }, bouton("Continuer", () => {
+        const vides = S.sus.filter((note) => note === null).length;
+        if (vides && !confirm(`${vides} phrase(s) sans réponse. Continuer ?`)) return;
+        aller("ouvertes");
+      }, true)),
+    ];
+  },
+
+  ouvertes() {
+    const zone = (id, texte) => h("p", {}, h("label", { for: id }, texte),
+      h("textarea", { id, oninput: (e) => { S[id] = e.target.value.trim(); sauver(); } }, S[id]));
+    return [
+      h("h1", {}, "Pour finir"),
+      h("p", {}, "N'écrivez aucun nom ni aucune information personnelle. Vous pouvez laisser vide."),
+      zone("aide", "Qu'est-ce qui vous a aidé ?"), zone("gene", "Qu'est-ce qui vous a gêné ?"),
+      h("div", { class: "actions" }, bouton("Terminer", () => aller("fin"), true)),
+    ];
+  },
+
+  fin() {
+    return [
+      h("h1", {}, S.arrete ? "Essai arrêté. Merci." : "C'est terminé. Merci."),
+      h("p", {}, "Pour l'organisateur : exporter le fichier et le ranger avec les réponses, ou l'effacer si la personne ne "
+        + "veut pas que ses réponses soient gardées."),
+      h("div", { class: "actions" },
+        bouton(`Exporter ${S.code}.json`, exporter, true),
+        bouton("Effacer et revenir au départ", () => {
+          const question = S.exporte ? "Effacer ces réponses de la page ? Vérifiez que le fichier exporté est rangé."
+            : "Ces réponses n'ont pas été exportées. Les effacer pour toujours ?";
+          if (confirm(question)) { S = neuf(); aller("accueil"); }
+        })),
+    ];
+  },
+};
+
+function entier(champ) {
+  return /^\d{1,6}$/.test(champ.value.trim()) ? Number(champ.value) : null;
+}
+function suivante() {
+  S.rang += 1;
+  aller(S.rang < etapes().length ? "attente" : "sus");
+}
+function exporter() {
+  const contenu = {
+    scenarios: D.version, code: S.code, synthetique: SYNTHETIQUE, arrete: S.arrete, profil: S.profil,
+    decisions: S.decisions, sus: S.sus, aide: S.aide, gene: S.gene,
+  };
+  const adresse = URL.createObjectURL(new Blob([JSON.stringify(contenu, null, 1) + "\n"], { type: "application/json" }));
+  h("a", { href: adresse, download: `${S.code}.json` }).click();
+  setTimeout(() => URL.revokeObjectURL(adresse), 10000);
+  S.exporte = true; sauver();
+}
+function afficher() {
+  debut = Date.now();
+  document.getElementById("haut").replaceChildren(...bandeau());
+  document.getElementById("page").replaceChildren(...ECRANS[S.ecran]().flat().filter((x) => x !== null));
+  const enCours = !["accueil", "fin"].includes(S.ecran);
+  document.getElementById("bas").replaceChildren(...(enCours ? [bouton("Arrêter l'essai", () => {
+    if (confirm("Arrêter l'essai maintenant ?")) { S.arrete = true; aller("fin"); }
+  })] : []));
+  scrollTo(0, 0);
+}
+afficher();
+</script>
+</body>
+</html>

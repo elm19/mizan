@@ -1,0 +1,95 @@
+tiers-01	Combien de vente on a effectué ce trimestre dans chaque pays?
+tiers-02	Combien de tables ont été livrées à Casablanca en mars 2026 ?
+tiers-02	Quel fournisseur a livré le plus grand nombre de chaises au premier semestre 2025 ?
+tiers-02	Quels sont les trois produits les plus vendus entre janvier et juin 2026 ?
+tiers-02	Combien d'armoires étaient disponibles en stock au 31 mars 2026 ?
+tiers-02	Quel est le montant total des achats effectués auprès de chaque fournisseur au premier trimestre 2026 ?
+tiers-02	Dans quelle ville le plus grand nombre de meubles a-t-il été livré au deuxième semestre 2025 ?
+tiers-02	Quels produits ont connu une augmentation des ventes entre le premier et le deuxième trimestre 2026 ?
+tiers-02	Combien de livraisons ont été effectuées en retard en avril 2026, et quels fournisseurs étaient concernés ?
+tiers-02	Quel fournisseur présente le meilleur rapport entre le coût d'achat et le volume de produits livrés au premier semestre 2026 ?
+tiers-02	Quels articles ont connu une rupture de stock entre janvier et mars 2026, et quelles pourraient en être les raisons ?
+tiers-03	Combien de données ont été collectées pour chaque langue au cours du premier semestre 2026 ?
+tiers-03	Quelle langue possède le plus grand nombre de traductions disponibles entre janvier et juin 2026 ?
+tiers-03	Quelles sont les trois langues ayant enregistré la plus forte augmentation du nombre de données entre janvier et septembre 2026 ?
+tiers-03	Comment le volume de données collectées en mars 2026 se compare-t-il à celui du mois d'avril 2026 ?
+tiers-03	Quelle est l'évolution du nombre de données disponibles pour chaque langue entre janvier et octobre 2026 ?
+tiers-04	Est-ce que les livraisons de boîtes de rangement (E-COM08) ont été plus importantes à San Francisco ou à Chicago en septembre 2025 ?
+tiers-04	Quels jours de la semaine enregistrent le plus de retours clients ? Est-ce que cette tendance est la même dans les deux sociétés sur la période novembre 2024 – octobre 2026 ?
+tiers-04	Existe-t-il des articles qui donnent l'impression d'être très performants en volume de ventes, mais qui deviennent beaucoup moins intéressants lorsqu'on déduit les retours clients ? Identifie ces articles et mesure l'écart entre les quantités livrées et les quantités nettes conservées par les clients.
+tiers-04	Parmi les articles achetés auprès d'un seul fournisseur sur la période novembre 2024 – octobre 2026, lesquels sont les plus exposés aux retards d'approvisionnement ? Croise cette information avec les commandes d'achat encore en attente et les besoins prévus de chaque entrepôt au 31 octobre 2026.
+tiers-04	Peut-on identifier des périodes où l'entreprise a continué à acheter massivement certains articles alors que leurs livraisons aux clients diminuaient ? Repère les cas les plus surprenants, compare San Francisco et Chicago et détermine si ces situations ont entraîné un risque de surstock ou une immobilisation excessive des marchandises.
+tiers-05	Combien de lampes de bureau (FURN_8888) avons-nous actuellement en stock à l'entrepôt de Chicago ?
+tiers-05	Quel a été le chiffre d'affaires hors taxes des livraisons à San Francisco au premier trimestre 2026 ?
+tiers-05	Quels sont les trois articles les plus livrés en quantité sur l'ensemble des deux sociétés entre janvier 2025 et décembre 2025 ?
+tiers-05	Comment a évolué la ponctualité des livraisons du fournisseur Wood Corner mois par mois entre janvier 2026 et juin 2026 ?
+tiers-05	Quelle société, entre San Francisco et Chicago, a enregistré le plus de retours clients sur le bureau pour quatre personnes en 2025 ?
+tiers-05	Avons-nous des commandes d'achat en retard auprès d'Azure Interior pour des grandes tables de réunion ?
+tiers-05	Quel est le prix d'achat moyen d'une chaise de bureau noire (FURN_0269) chez Gemini Furniture par rapport à Acme Corporation sur l'année 2025 ?
+tiers-05	Combien d'armoires avec portes (E-COM11) sont attendues en entrée de stock à San Francisco dans les commandes d'achat en cours ?
+tiers-05	Est-ce que le stock actuel de tiroirs noirs à Chicago suffit pour couvrir les sorties prévues ?
+tiers-05	Quel fournisseur a été le plus ponctuel sur l'ensemble de l'année 2025 ?
+tiers-05	Quel a été notre bénéfice net sur les ventes de chaises de conférence à Chicago en avril 2026 ?
+tiers-05	Quelles sont les couleurs les plus demandées par les clients de San Francisco au deuxième trimestre 2026 ?
+tiers-06	Peux-tu me dire combien de FURN_6741 (Grande table de réunion) il reste en stock dans l’entrepôt de Chicago ?
+tiers-06	Est-ce qu’on a eu beaucoup de retours clients sur l’article FURN_7777 (Chaise de bureau) ces six derniers mois ?
+tiers-06	Est-ce qu’on prévoit une rupture de stock pour l’article E-COM06 dans l’un des deux entrepôts dans les prochaines semaines ?
+tiers-06	Pour les commandes d’achat de Wood Corner, quels articles ont été livrés en retard cette année ?
+tiers-06	Pour l’article FURN_8888 (Lampe de bureau), quelles sont les prochaines entrées de stock prévues ?
+tiers-06	Est-ce qu’on observe une hausse des retours sur un article particulier ?
+tiers-06	Peux-tu me donner le taux de livraisons à l’heure pour Acme Corporation en 2026 ?
+tiers-06	Peux-tu me dire si les stocks des deux sociétés sont équilibrés ou si certains articles sont surstockés dans un entrepôt ?
+tiers-07	Combien de boîtes de rangement ont été livrées à San Francisco en mars 2026, et quel était le montant total hors taxes correspondant ?
+tiers-07	Quel entrepôt, San Francisco ou Chicago, avait le plus grand stock de chaises de bureau noires au 31 octobre 2026 ?
+tiers-07	Combien de bureaux d’angle avec siège à droite ont été livrés à Chicago au premier semestre 2025, en incluant les retours ?
+tiers-07	Quels articles ont enregistré la plus forte hausse de livraisons entre le premier semestre 2025 et le premier semestre 2026 ?
+tiers-07	Quel fournisseur a livré le plus de commandes en retard entre novembre 2024 et octobre 2025 ?
+tiers-07	Quel a été le taux de ponctualité mensuel d’Acme Corporation entre janvier et juin 2026, et comment a-t-il évolué sur cette période ?
+tiers-07	Quelles commandes d’achat auprès de Wood Corner étaient encore en cours au 31 octobre 2026, et quelles étaient leurs dates promises ?
+tiers-07	Pour chaque entrepôt, quels articles avaient des entrées prévues supérieures aux sorties prévues entre le 1er août et le 31 octobre 2026 ?
+tiers-07	Quel fournisseur proposait le prix moyen le plus bas pour les grandes armoires entre novembre 2024 et octobre 2026 ?
+tiers-07	Combien de lampes de bureau ont été livrées chaque mois à San Francisco entre novembre 2024 et avril 2025 ?
+tiers-07	Quels sont les cinq articles ayant généré les montants hors taxes les plus élevés à Chicago au troisième trimestre 2026 ?
+tiers-07	Peut-on déterminer si les retards des fournisseurs ont entraîné des retards dans les livraisons aux clients en septembre 2026 ?
+tiers-08	Peux-tu résumer un tableau de données en identifiant les tendances principales ?
+tiers-08	Quels contrôles effectuerais-tu pour vérifier la qualité d’un jeu de données ?
+tiers-08	Comment détecterais-tu des valeurs aberrantes dans un ensemble de données numériques ?
+tiers-08	Peux-tu expliquer la différence entre données structurées, semi-structurées et non structurées ?
+tiers-08	Quels indicateurs utiliserais-tu pour évaluer la performance d’un modèle prédictif ?
+tiers-08	Comment traiterais-tu des données manquantes dans un fichier CSV ?
+tiers-08	Peux-tu proposer une méthode pour anonymiser un jeu de données sensibles ?
+tiers-08	Comment vérifier si deux colonnes d’un tableau présentent une corrélation significative ?
+tiers-08	Peux-tu transformer une liste de valeurs textuelles en catégories exploitables pour un modèle ?
+tiers-08	Comment détecterais-tu une incohérence logique dans un jeu de données (ex. dates impossibles) ?
+tiers-08	Peux-tu expliquer comment normaliser ou standardiser des données numériques ?
+tiers-08	Quels risques de sécurité peuvent survenir lors du traitement de données personnelles ?
+tiers-08	Comment présenterais-tu des résultats statistiques à un public non spécialiste ?
+tiers-08	Peux-tu identifier les biais potentiels dans un jeu de données utilisé pour entraîner un modèle ?
+tiers-08	Comment documenter correctement un pipeline de traitement de données ?
+tiers-09	Combien de chaises de conférence (E-COM12 et E-COM13) ont été livrées à San Francisco en mars 2026 ?
+tiers-09	Quel article a généré le plus de chiffre d'affaires hors taxes à Chicago au premier semestre 2025 ?
+tiers-09	Quelle quantité de bureaux pour quatre personnes (FURN_8220) a été retournée par les clients entre janvier et juin 2026 ?
+tiers-09	Quels fournisseurs ont eu le plus de retards de livraison au cours de l'année 2025 ?
+tiers-09	Comment la ponctualité d'Acme Corporation a-t-elle évolué entre novembre 2024 et octobre 2026 ?
+tiers-09	Quel était le stock de lampes de bureau (FURN_8888) dans chaque entrepôt au 30 septembre 2026, en tenant compte des mouvements prévus ?
+tiers-09	Quels sont les cinq articles les plus livrés aux clients pendant le deuxième trimestre 2026 ?
+tiers-09	Entre San Francisco et Chicago, quel site a vendu le plus de grandes armoires (E-COM07) en 2025 ?
+tiers-09	Combien de commandes d'achat auprès de Wood Corner ont été reçues en retard au premier trimestre 2026 ?
+tiers-09	Pour quels articles existe-t-il encore des commandes de vente en cours au 31 octobre 2026 ?
+tiers-09	Quel fournisseur a fourni le plus grand nombre de chaises de bureau noires (FURN_0269) entre novembre 2024 et octobre 2026 ?
+tiers-09	Quelle a été l'évolution mensuelle des livraisons de boîtes de rangement (E-COM08) entre janvier et décembre 2025 ?
+tiers-09	Quels articles risquaient de tomber en rupture de stock à Chicago durant le mois d'août 2026 selon les entrées et sorties prévues ?
+tiers-09	Quel est le montant hors taxes total des livraisons de bureaux d'angle (E-COM06 et FURN_1118) au second semestre 2025 ?
+tiers-09	Existe-t-il une relation entre la ponctualité des fournisseurs et les retards de réception observés sur les commandes d'achat en 2026 ?
+tiers-10	Est-ce qu'il nous reste des flipovers (FURN_9001) en stock à San Francisco, et y a-t-il des entrées prévues ?
+tiers-10	Quel mois entre novembre 2024 et octobre 2026 a généré le montant hors taxes de livraisons le plus élevé à Chicago ?
+tiers-10	Compare les quantités de boîtes de rangement (E-COM08) et de poubelles à pédale (E-COM10) livrées à San Francisco au deuxième semestre 2025.
+tiers-10	Quel fournisseur a accumulé le plus de jours de retard sur nos commandes d'achat au cours de l'été 2026 (juin à août 2026) ?
+tiers-10	Y a-t-il une différence entre les bureaux d'angle avec siège à droite (E-COM06) et ceux avec siège à gauche (FURN_1118) en termes de volume de ventes sur l'année 2025 ?
+tiers-10	Quelles commandes d'achat auprès de Ready Mat sont toujours en cours à ce jour, et pour quels articles ?
+tiers-10	Le prix unitaire des supports de bureau avec écran (FURN_7888) chez Acme Corporation a-t-il augmenté entre le début de 2025 et septembre 2026 ?
+tiers-10	Combien de chaises de conférence ont été retournées par les clients de Chicago au premier trimestre 2026, toutes références confondues ?
+tiers-10	Dans quel entrepôt avons-nous la plus grande quantité d'espaces de travail individuels (FURN_0789) actuellement disponibles ?
+tiers-10	Peux-tu me donner le classement des fournisseurs du moins ponctuel au plus ponctuel pour le mois d'octobre 2026 ?
+tiers-10	Quel client de San Francisco a passé la plus grosse commande en montant hors taxes en mai 2026 ?
+tiers-10	Quel est le délai moyen de livraison entre la commande client et la réception chez le client final à Chicago en 2025 ?

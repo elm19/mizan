@@ -1,0 +1,126 @@
+{
+ "scenarios": "71d96ec73b7ad5175809e06b986569ac06fc1c17e1bce564d03a3e8b6428d860",
+ "code": "S1",
+ "synthetique": false,
+ "arrete": false,
+ "profil": {
+  "achats_logistique": null,
+  "odoo": null
+ },
+ "decisions": [
+  {
+   "numero": "A1",
+   "copilote": true,
+   "quantite_1": 175,
+   "duree_1_s": 0,
+   "decision": "validee",
+   "quantite_finale": 128,
+   "duree_2_s": 0,
+   "copilote_utilise": true
+  },
+  {
+   "numero": "A2",
+   "copilote": true,
+   "quantite_1": 130,
+   "duree_1_s": 0,
+   "decision": "modifiee",
+   "quantite_finale": 130,
+   "duree_2_s": 0,
+   "copilote_utilise": true
+  },
+  {
+   "numero": "A3",
+   "copilote": true,
+   "quantite_1": 180,
+   "duree_1_s": 0,
+   "decision": "modifiee",
+   "quantite_finale": 120,
+   "duree_2_s": 0,
+   "copilote_utilise": true
+  },
+  {
+   "numero": "A4",
+   "copilote": true,
+   "quantite_1": 110,
+   "duree_1_s": 0,
+   "decision": "validee",
+   "quantite_finale": 103,
+   "duree_2_s": 0,
+   "copilote_utilise": true
+  },
+  {
+   "numero": "A5",
+   "copilote": true,
+   "quantite_1": 120,
+   "duree_1_s": 0,
+   "decision": "modifiee",
+   "quantite_finale": 110,
+   "duree_2_s": 0,
+   "copilote_utilise": true
+  },
+  {
+   "numero": "B1",
+   "copilote": false,
+   "quantite_1": 90,
+   "duree_1_s": 0,
+   "decision": "validee",
+   "quantite_finale": 101,
+   "duree_2_s": 0,
+   "copilote_utilise": null
+  },
+  {
+   "numero": "B2",
+   "copilote": false,
+   "quantite_1": 65,
+   "duree_1_s": 0,
+   "decision": "validee",
+   "quantite_finale": 39,
+   "duree_2_s": 0,
+   "copilote_utilise": null
+  },
+  {
+   "numero": "B3",
+   "copilote": false,
+   "quantite_1": 250,
+   "duree_1_s": 0,
+   "decision": "validee",
+   "quantite_finale": 176,
+   "duree_2_s": 0,
+   "copilote_utilise": null
+  },
+  {
+   "numero": "B4",
+   "copilote": false,
+   "quantite_1": 50,
+   "duree_1_s": 0,
+   "decision": "validee",
+   "quantite_finale": 33,
+   "duree_2_s": 0,
+   "copilote_utilise": null
+  },
+  {
+   "numero": "B5",
+   "copilote": false,
+   "quantite_1": 10,
+   "duree_1_s": 0,
+   "decision": "modifiee",
+   "quantite_finale": 10,
+   "duree_2_s": 0,
+   "copilote_utilise": null
+  }
+ ],
+ "sus": [
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null
+ ],
+ "aide": "[utilisateur simulé] Les questions pré-remplies du copilote donnaient tout de suite les ventes par semaine et les commandes à recevoir. Sans lui, les boutons en haut de la fiche de l'article suffisaient pour voir le stock et ce qui est à recevoir.",
+ "gene": "[utilisateur simulé] Sans le copilote, il fallait additionner les ventes à la main dans une longue liste de mouvements. Dans le copilote, le fournisseur de l'entraînement était introuvable et les réponses des articles précédents restaient affichées sous la nouvelle."
+}

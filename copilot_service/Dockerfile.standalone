@@ -1,0 +1,23 @@
+# Image of the copilot service for this repository, used by ../compose.yml.
+# The original Dockerfile needs uv.lock, simulator/ and rl_service/ of the Mizan repository, absent here:
+# this one installs the package from copilot_service/pyproject.toml alone.
+FROM python:3.12-slim-trixie
+
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+WORKDIR /app
+
+# The layout of the repository is kept: the code looks for eval/text2sql next to copilot_service.
+COPY copilot_service/pyproject.toml copilot_service/
+COPY copilot_service/mizan_text2sql copilot_service/mizan_text2sql
+COPY copilot_service/migrations copilot_service/migrations
+COPY copilot_service/registry copilot_service/registry
+COPY eval/text2sql/dev.jsonl eval/text2sql/corrections.jsonl eval/text2sql/
+RUN pip install --no-cache-dir -e ./copilot_service
+
+RUN useradd --system --uid 10001 --no-create-home --home-dir /nonexistent copilote \
+    && mkdir -p /app/outputs/copilote \
+    && chown copilote /app/outputs/copilote
+USER copilote
+
+EXPOSE 8010
+CMD ["uvicorn", "mizan_text2sql.service.app:app", "--host", "0.0.0.0", "--port", "8010"]

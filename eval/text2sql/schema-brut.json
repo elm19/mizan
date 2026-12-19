@@ -1,0 +1,551 @@
+{
+  "base": "mizan20_hist",
+  "tables": {
+    "product_product": [
+      {
+        "colonne": "id",
+        "type": "integer",
+        "cle": null,
+        "libelle": "ID"
+      },
+      {
+        "colonne": "product_tmpl_id",
+        "type": "integer",
+        "cle": "product_template",
+        "libelle": "Product Template"
+      },
+      {
+        "colonne": "default_code",
+        "type": "character varying",
+        "cle": null,
+        "libelle": "Internal Reference"
+      }
+    ],
+    "product_template": [
+      {
+        "colonne": "id",
+        "type": "integer",
+        "cle": null,
+        "libelle": "ID"
+      },
+      {
+        "colonne": "uom_id",
+        "type": "integer",
+        "cle": "uom_uom",
+        "libelle": "Unit"
+      },
+      {
+        "colonne": "company_id",
+        "type": "integer",
+        "cle": "res_company",
+        "libelle": "Company"
+      },
+      {
+        "colonne": "type",
+        "type": "character varying",
+        "cle": null,
+        "libelle": "Product Type"
+      },
+      {
+        "colonne": "name",
+        "type": "jsonb",
+        "cle": null,
+        "libelle": "Name"
+      }
+    ],
+    "purchase_order": [
+      {
+        "colonne": "id",
+        "type": "integer",
+        "cle": null,
+        "libelle": "ID"
+      },
+      {
+        "colonne": "partner_id",
+        "type": "integer",
+        "cle": "res_partner",
+        "libelle": "Vendor"
+      },
+      {
+        "colonne": "company_id",
+        "type": "integer",
+        "cle": "res_company",
+        "libelle": "Company"
+      },
+      {
+        "colonne": "name",
+        "type": "character varying",
+        "cle": null,
+        "libelle": "Order Reference"
+      },
+      {
+        "colonne": "state",
+        "type": "character varying",
+        "cle": null,
+        "libelle": "Status"
+      },
+      {
+        "colonne": "date_order",
+        "type": "timestamp without time zone",
+        "cle": null,
+        "libelle": "Order Deadline"
+      }
+    ],
+    "purchase_order_line": [
+      {
+        "colonne": "id",
+        "type": "integer",
+        "cle": null,
+        "libelle": "ID"
+      },
+      {
+        "colonne": "product_id",
+        "type": "integer",
+        "cle": "product_product",
+        "libelle": "Product"
+      },
+      {
+        "colonne": "uom_id",
+        "type": "integer",
+        "cle": "uom_uom",
+        "libelle": "Unit"
+      },
+      {
+        "colonne": "order_id",
+        "type": "integer",
+        "cle": "purchase_order",
+        "libelle": "Order Reference"
+      },
+      {
+        "colonne": "company_id",
+        "type": "integer",
+        "cle": "res_company",
+        "libelle": "Company"
+      },
+      {
+        "colonne": "partner_id",
+        "type": "integer",
+        "cle": "res_partner",
+        "libelle": "Partner"
+      },
+      {
+        "colonne": "product_qty",
+        "type": "numeric",
+        "cle": null,
+        "libelle": "Quantity"
+      },
+      {
+        "colonne": "price_unit_product_uom",
+        "type": "numeric",
+        "cle": null,
+        "libelle": "Unit Price Product UoM"
+      },
+      {
+        "colonne": "qty_received",
+        "type": "numeric",
+        "cle": null,
+        "libelle": "Received Qty"
+      },
+      {
+        "colonne": "date_planned",
+        "type": "timestamp without time zone",
+        "cle": null,
+        "libelle": "Expected Arrival"
+      },
+      {
+        "colonne": "product_uom_qty",
+        "type": "double precision",
+        "cle": null,
+        "libelle": "Total Quantity"
+      },
+      {
+        "colonne": "date_promised",
+        "type": "timestamp without time zone",
+        "cle": null,
+        "libelle": "Promised Date"
+      }
+    ],
+    "res_company": [
+      {
+        "colonne": "id",
+        "type": "integer",
+        "cle": null,
+        "libelle": "ID"
+      }
+    ],
+    "res_partner": [
+      {
+        "colonne": "id",
+        "type": "integer",
+        "cle": null,
+        "libelle": "ID"
+      },
+      {
+        "colonne": "company_id",
+        "type": "integer",
+        "cle": "res_company",
+        "libelle": "Company"
+      },
+      {
+        "colonne": "name",
+        "type": "character varying",
+        "cle": null,
+        "libelle": "Name"
+      }
+    ],
+    "sale_order": [
+      {
+        "colonne": "id",
+        "type": "integer",
+        "cle": null,
+        "libelle": "ID"
+      },
+      {
+        "colonne": "company_id",
+        "type": "integer",
+        "cle": "res_company",
+        "libelle": "Company"
+      },
+      {
+        "colonne": "partner_id",
+        "type": "integer",
+        "cle": "res_partner",
+        "libelle": "Customer"
+      },
+      {
+        "colonne": "name",
+        "type": "character varying",
+        "cle": null,
+        "libelle": "Order Reference"
+      },
+      {
+        "colonne": "state",
+        "type": "character varying",
+        "cle": null,
+        "libelle": "Status"
+      },
+      {
+        "colonne": "currency_rate",
+        "type": "numeric",
+        "cle": null,
+        "libelle": "Currency Rate"
+      },
+      {
+        "colonne": "commitment_date",
+        "type": "timestamp without time zone",
+        "cle": null,
+        "libelle": "Promised Delivery"
+      },
+      {
+        "colonne": "date_order",
+        "type": "timestamp without time zone",
+        "cle": null,
+        "libelle": "Order Date"
+      }
+    ],
+    "sale_order_line": [
+      {
+        "colonne": "id",
+        "type": "integer",
+        "cle": null,
+        "libelle": "ID"
+      },
+      {
+        "colonne": "product_id",
+        "type": "integer",
+        "cle": "product_product",
+        "libelle": "Product"
+      },
+      {
+        "colonne": "order_id",
+        "type": "integer",
+        "cle": "sale_order",
+        "libelle": "Order Reference"
+      },
+      {
+        "colonne": "company_id",
+        "type": "integer",
+        "cle": "res_company",
+        "libelle": "Company"
+      },
+      {
+        "colonne": "product_uom_id",
+        "type": "integer",
+        "cle": "uom_uom",
+        "libelle": "Unit"
+      },
+      {
+        "colonne": "customer_lead",
+        "type": "integer",
+        "cle": null,
+        "libelle": "Lead Time"
+      },
+      {
+        "colonne": "product_uom_qty",
+        "type": "numeric",
+        "cle": null,
+        "libelle": "Quantity"
+      },
+      {
+        "colonne": "price_reduce_taxexcl",
+        "type": "numeric",
+        "cle": null,
+        "libelle": "Price Reduce Tax excl"
+      },
+      {
+        "colonne": "qty_delivered",
+        "type": "numeric",
+        "cle": null,
+        "libelle": "Delivery Quantity"
+      }
+    ],
+    "stock_location": [
+      {
+        "colonne": "id",
+        "type": "integer",
+        "cle": null,
+        "libelle": "ID"
+      },
+      {
+        "colonne": "company_id",
+        "type": "integer",
+        "cle": "res_company",
+        "libelle": "Company"
+      },
+      {
+        "colonne": "warehouse_id",
+        "type": "integer",
+        "cle": "stock_warehouse",
+        "libelle": "Warehouse"
+      },
+      {
+        "colonne": "usage",
+        "type": "character varying",
+        "cle": null,
+        "libelle": "Location Type"
+      }
+    ],
+    "stock_move": [
+      {
+        "colonne": "id",
+        "type": "integer",
+        "cle": null,
+        "libelle": "ID"
+      },
+      {
+        "colonne": "product_id",
+        "type": "integer",
+        "cle": "product_product",
+        "libelle": "Product"
+      },
+      {
+        "colonne": "company_id",
+        "type": "integer",
+        "cle": "res_company",
+        "libelle": "Company"
+      },
+      {
+        "colonne": "location_id",
+        "type": "integer",
+        "cle": "stock_location",
+        "libelle": "Source Location"
+      },
+      {
+        "colonne": "location_dest_id",
+        "type": "integer",
+        "cle": "stock_location",
+        "libelle": "Intermediate Location"
+      },
+      {
+        "colonne": "forecasted_location_id",
+        "type": "integer",
+        "cle": "stock_location",
+        "libelle": "Forecasted Location"
+      },
+      {
+        "colonne": "state",
+        "type": "character varying",
+        "cle": null,
+        "libelle": "Status"
+      },
+      {
+        "colonne": "product_qty",
+        "type": "numeric",
+        "cle": null,
+        "libelle": "Demand in Product UoM"
+      },
+      {
+        "colonne": "quantity_product_uom",
+        "type": "numeric",
+        "cle": null,
+        "libelle": "Quantity in Product UoM"
+      },
+      {
+        "colonne": "date",
+        "type": "timestamp without time zone",
+        "cle": null,
+        "libelle": "Date Scheduled"
+      },
+      {
+        "colonne": "purchase_line_id",
+        "type": "integer",
+        "cle": "purchase_order_line",
+        "libelle": "Purchase Order Line"
+      },
+      {
+        "colonne": "sale_line_id",
+        "type": "integer",
+        "cle": "sale_order_line",
+        "libelle": "Sale Line"
+      }
+    ],
+    "stock_move_line": [
+      {
+        "colonne": "id",
+        "type": "integer",
+        "cle": null,
+        "libelle": "ID"
+      },
+      {
+        "colonne": "company_id",
+        "type": "integer",
+        "cle": "res_company",
+        "libelle": "Company"
+      }
+    ],
+    "stock_quant": [
+      {
+        "colonne": "id",
+        "type": "integer",
+        "cle": null,
+        "libelle": "ID"
+      },
+      {
+        "colonne": "product_id",
+        "type": "integer",
+        "cle": "product_product",
+        "libelle": "Product"
+      },
+      {
+        "colonne": "company_id",
+        "type": "integer",
+        "cle": "res_company",
+        "libelle": "Company"
+      },
+      {
+        "colonne": "location_id",
+        "type": "integer",
+        "cle": "stock_location",
+        "libelle": "Location"
+      },
+      {
+        "colonne": "quantity",
+        "type": "numeric",
+        "cle": null,
+        "libelle": "Quantity"
+      },
+      {
+        "colonne": "reserved_quantity",
+        "type": "numeric",
+        "cle": null,
+        "libelle": "Reserved Quantity"
+      }
+    ],
+    "stock_warehouse": [
+      {
+        "colonne": "id",
+        "type": "integer",
+        "cle": null,
+        "libelle": "ID"
+      },
+      {
+        "colonne": "company_id",
+        "type": "integer",
+        "cle": "res_company",
+        "libelle": "Company"
+      },
+      {
+        "colonne": "lot_stock_id",
+        "type": "integer",
+        "cle": "stock_location",
+        "libelle": "Location Stock"
+      },
+      {
+        "colonne": "name",
+        "type": "character varying",
+        "cle": null,
+        "libelle": "Warehouse"
+      }
+    ],
+    "stock_warehouse_orderpoint": [
+      {
+        "colonne": "id",
+        "type": "integer",
+        "cle": null,
+        "libelle": "ID"
+      },
+      {
+        "colonne": "warehouse_id",
+        "type": "integer",
+        "cle": "stock_warehouse",
+        "libelle": "Warehouse"
+      },
+      {
+        "colonne": "location_id",
+        "type": "integer",
+        "cle": "stock_location",
+        "libelle": "Location"
+      },
+      {
+        "colonne": "product_id",
+        "type": "integer",
+        "cle": "product_product",
+        "libelle": "Product"
+      },
+      {
+        "colonne": "company_id",
+        "type": "integer",
+        "cle": "res_company",
+        "libelle": "Company"
+      },
+      {
+        "colonne": "product_min_qty",
+        "type": "numeric",
+        "cle": null,
+        "libelle": "Min Quantity"
+      },
+      {
+        "colonne": "product_max_qty",
+        "type": "numeric",
+        "cle": null,
+        "libelle": "Max Quantity"
+      },
+      {
+        "colonne": "daily_demand",
+        "type": "numeric",
+        "cle": null,
+        "libelle": "Daily Demand"
+      },
+      {
+        "colonne": "active",
+        "type": "boolean",
+        "cle": null,
+        "libelle": "Active"
+      }
+    ],
+    "uom_uom": [
+      {
+        "colonne": "id",
+        "type": "integer",
+        "cle": null,
+        "libelle": "ID"
+      },
+      {
+        "colonne": "factor",
+        "type": "numeric",
+        "cle": null,
+        "libelle": "Absolute Quantity"
+      }
+    ]
+  }
+}

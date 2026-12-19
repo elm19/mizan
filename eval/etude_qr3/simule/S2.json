@@ -1,0 +1,126 @@
+{
+ "scenarios": "71d96ec73b7ad5175809e06b986569ac06fc1c17e1bce564d03a3e8b6428d860",
+ "code": "S2",
+ "synthetique": false,
+ "arrete": false,
+ "profil": {
+  "achats_logistique": null,
+  "odoo": null
+ },
+ "decisions": [
+  {
+   "numero": "A1",
+   "copilote": false,
+   "quantite_1": 190,
+   "duree_1_s": 0,
+   "decision": "modifiee",
+   "quantite_finale": 165,
+   "duree_2_s": 0,
+   "copilote_utilise": null
+  },
+  {
+   "numero": "A2",
+   "copilote": false,
+   "quantite_1": 145,
+   "duree_1_s": 0,
+   "decision": "modifiee",
+   "quantite_finale": 155,
+   "duree_2_s": 0,
+   "copilote_utilise": null
+  },
+  {
+   "numero": "A3",
+   "copilote": false,
+   "quantite_1": 210,
+   "duree_1_s": 0,
+   "decision": "modifiee",
+   "quantite_finale": 160,
+   "duree_2_s": 0,
+   "copilote_utilise": null
+  },
+  {
+   "numero": "A4",
+   "copilote": false,
+   "quantite_1": 115,
+   "duree_1_s": 0,
+   "decision": "validee",
+   "quantite_finale": 103,
+   "duree_2_s": 0,
+   "copilote_utilise": null
+  },
+  {
+   "numero": "A5",
+   "copilote": false,
+   "quantite_1": 130,
+   "duree_1_s": 0,
+   "decision": "validee",
+   "quantite_finale": 154,
+   "duree_2_s": 0,
+   "copilote_utilise": null
+  },
+  {
+   "numero": "B1",
+   "copilote": true,
+   "quantite_1": 110,
+   "duree_1_s": 0,
+   "decision": "validee",
+   "quantite_finale": 101,
+   "duree_2_s": 0,
+   "copilote_utilise": true
+  },
+  {
+   "numero": "B2",
+   "copilote": true,
+   "quantite_1": 90,
+   "duree_1_s": 0,
+   "decision": "modifiee",
+   "quantite_finale": 60,
+   "duree_2_s": 0,
+   "copilote_utilise": true
+  },
+  {
+   "numero": "B3",
+   "copilote": true,
+   "quantite_1": 275,
+   "duree_1_s": 0,
+   "decision": "modifiee",
+   "quantite_finale": 205,
+   "duree_2_s": 0,
+   "copilote_utilise": true
+  },
+  {
+   "numero": "B4",
+   "copilote": true,
+   "quantite_1": 55,
+   "duree_1_s": 0,
+   "decision": "modifiee",
+   "quantite_finale": 40,
+   "duree_2_s": 0,
+   "copilote_utilise": true
+  },
+  {
+   "numero": "B5",
+   "copilote": true,
+   "quantite_1": 15,
+   "duree_1_s": 0,
+   "decision": "modifiee",
+   "quantite_finale": 15,
+   "duree_2_s": 0,
+   "copilote_utilise": true
+  }
+ ],
+ "sus": [
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null
+ ],
+ "aide": "[utilisateur simulé] Les questions pré-remplies du copilote (ventes par semaine, commandes en cours, couverture) répondent tout de suite, et leurs chiffres correspondaient à la fiche d'Odoo. L'historique des mouvements m'a aidé à repérer les jours de rupture.",
+ "gene": "[utilisateur simulé] À l'entraînement, la question écrite a pris une minute et portait sur la mauvaise période ; ensuite, Acme Corporation et Wood Corner étaient introuvables dans la liste des fournisseurs du copilote. La moyenne de ventes sur 30 jours ne signale pas les jours de rupture, donc elle peut sous-estimer la demande."
+}

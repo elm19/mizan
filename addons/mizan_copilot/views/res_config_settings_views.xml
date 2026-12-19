@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.inherit.mizan.copilot</field>
+        <field name="model">res.config.settings</field>
+        <field name="priority" eval="90"/>
+        <field name="inherit_id" ref="base.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//form" position="inside">
+                <app data-string="Mizan" string="Mizan" name="mizan_copilot" groups="base.group_system">
+                    <block title="Copilote" name="mizan_copilot_setting_container">
+                        <setting id="mizan_copilot_service" string="Service du copilote"
+                                 help="L'adresse du service, et le jeton partagé qu'il demande.">
+                            <div class="row mt16">
+                                <label for="mizan_copilot_service_url" string="URL" class="col-lg-3 o_light_label"/>
+                                <field name="mizan_copilot_service_url" placeholder="http://hôte:port"/>
+                            </div>
+                            <div class="row">
+                                <label for="mizan_copilot_token" string="Jeton" class="col-lg-3 o_light_label"/>
+                                <field name="mizan_copilot_token" password="True"/>
+                            </div>
+                        </setting>
+                        <setting id="mizan_copilot_timeout" string="Délai de réponse"
+                                 help="Durée, en secondes, après laquelle Odoo n'attend plus la réponse du copilote.">
+                            <div class="row mt16">
+                                <label for="mizan_copilot_timeout" string="Secondes" class="col-lg-3 o_light_label"/>
+                                <field name="mizan_copilot_timeout"/>
+                            </div>
+                        </setting>
+                        <setting id="mizan_copilot_engine" string="Moteur du copilote"
+                                 help="Ce qui répond aux questions des acheteurs, dès la question suivante.">
+                            <div class="mt16">
+                                <field name="mizan_copilot_engine" widget="radio" required="True"/>
+                            </div>
+                            <div class="text-muted mt-2" invisible="mizan_copilot_engine != 'fonctions-qwen7b-propositions'">
+                                Ne répond qu'aux questions prévues par ces requêtes, propositions d'achat comprises.
+                            </div>
+                            <div class="text-muted mt-2" invisible="mizan_copilot_engine != 'fonctions-qwen7b'">
+                                Le moteur tel qu'il a été évalué, sans les questions sur les propositions d'achat.
+                            </div>
+                            <div class="text-muted mt-2" invisible="mizan_copilot_engine != 'copilote-local'">
+                                Accepte des questions plus libres. C'est le seul moteur local qui accepte un modèle
+                                sans appel de fonctions.
+                            </div>
+                            <div class="text-muted mt-2" invisible="mizan_copilot_engine != 'hybride'">
+                                Le modèle n'écrit la requête que si aucune requête écrite à l'avance ne convient :
+                                la réponse demande alors plus de temps.
+                            </div>
+                            <div class="alert alert-danger mt-2 mb-0" role="alert"
+                                 invisible="mizan_copilot_engine != 'copilote-api'">
+                                Les questions, la description des vues et les exemples sont envoyés à Groq ; aucune
+                                ligne de résultat n'est envoyée.
+                            </div>
+                        </setting>
+                        <setting id="mizan_copilot_local_model" string="Modèle local"
+                                 help="Le modèle d'Ollama qu'emploient les moteurs locaux et les questions de suite.">
+                            <field name="mizan_copilot_local_model" widget="mizan_copilot_model" required="True"
+                                   class="w-100"/>
+                            <button name="action_mizan_copilot_check" type="object" string="Vérifier le copilote"
+                                    class="btn-secondary mt16"/>
+                        </setting>
+                    </block>
+                </app>
+            </xpath>
+        </field>
+    </record>
+</odoo>

@@ -1,0 +1,18 @@
+[project]
+name = "mizan-text2sql"
+version = "0.1.0"
+description = "Copilote Text-to-SQL du projet Mizan : vues analytiques, rôle en lecture seule, bac à sable"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.162,<1",
+    "psycopg[binary]>=3.3,<4",
+    "sqlglot>=30,<31",
+    "uvicorn>=0.54,<1",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["mizan_text2sql"]

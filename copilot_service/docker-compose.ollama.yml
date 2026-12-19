@@ -1,0 +1,35 @@
+# Moteur local des modèles de langage, Ollama dans un conteneur (CP-02, plan CP-02, décision 1).
+#
+# Un seul service, ``ollama``, avec le GPU réservé et le port publié sur 127.0.0.1:11435 pour ne pas croiser
+# le serveur Ollama natif, qui écoute sur 11434. L'image est épinglée à la version du serveur natif ; son
+# digest est noté au journal du plan (REP-02). Le volume ``mizan-ollama`` garde les modèles téléchargés.
+#
+# Lancer : docker compose -f copilot_service/docker-compose.ollama.yml up -d
+# Vérifier le GPU : curl http://127.0.0.1:11435/api/ps   (size_vram non nul une fois un modèle chargé)
+# Arrêter : docker compose -f copilot_service/docker-compose.ollama.yml down   (le volume reste)
+#
+# L'exécutant ne gère que ce conteneur ; il ne touche ni au serveur natif, ni aux conteneurs d'Odoo.
+
+services:
+  ollama:
+    image: ollama/ollama:0.40.2
+    container_name: mizan-ollama
+    ports:
+      - "127.0.0.1:11435:11434"
+    volumes:
+      - mizan-ollama:/root/.ollama
+    # Décision 6 : si aucune configuration ne tient 15 s avec N = 5, mesurer aussi N = 5 en parallèle en
+    # posant OLLAMA_NUM_PARALLEL (par exemple 5) avant l'arrêt du lot 1.
+    environment:
+      - OLLAMA_NUM_PARALLEL=1
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: "no"
+
+volumes:
+  mizan-ollama:

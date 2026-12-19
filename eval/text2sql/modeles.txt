@@ -1,0 +1,89 @@
+modele-01	Combien de chaises de bureau noires (FURN_0269) sont actuellement en stock dans l'entrepôt de Chicago ?
+modele-01	Combien de grandes armoires (E-COM07) ont été livrées aux clients de San Francisco entre janvier et juin 2025 ?
+modele-01	Quel est le chiffre d'affaires hors taxes réalisé sur les bureaux pour quatre personnes (FURN_8220) au deuxième trimestre 2026 ?
+modele-01	Quel article a été le plus vendu en quantité au premier semestre 2026, tous entrepôts confondus ?
+modele-01	Comparez les livraisons mensuelles de chaises de conférence (E-COM12 et E-COM13) entre San Francisco et Chicago sur l'année 2025.
+modele-01	Quels fournisseurs ont eu des retards de livraison en septembre 2025, et de combien de jours en moyenne ?
+modele-01	Combien de boîtiers pour câbles (FURN_5555) sont attendus en réception dans les 30 jours suivant le 1er mars 2026, et chez quel fournisseur ?
+modele-01	Le stock de lampes de bureau (FURN_8888) à San Francisco sera-t-il suffisant pour couvrir les livraisons prévues en octobre 2026 ?
+modele-01	Comment a évolué le montant mensuel des retours clients au cours de l'année 2025 ?
+modele-01	Classez les fournisseurs par taux de ponctualité sur le premier semestre 2026.
+modele-01	Quelles commandes d'achat à Gemini Furniture étaient encore en retard au 31 juillet 2026 ?
+modele-01	Quel est le montant total hors taxes des commandes de vente encore en cours au 1er octobre 2026, par entrepôt ?
+modele-01	Combien de flippers (FURN_9001) ont été retournés par les clients entre novembre 2024 et octobre 2025 ?
+modele-01	Quel est le délai moyen entre la date promise et la date de réception des commandes d'achat passées à Wood Corner en 2025 ?
+modele-01	Y a-t-il eu des mois où aucun article n'a été livré à l'entrepôt de Chicago depuis un fournisseur, entre novembre 2024 et octobre 2026 ?
+modele-02	Combien d'armoires avec portes (E-COM11) ont été livrées en mars 2026 à San Francisco ?
+modele-02	Quel est le chiffre d'affaires hors taxes des livraisons de Chicago pour le troisième trimestre 2025 ?
+modele-02	Quels sont les cinq articles les plus livrés, tous entrepôts confondus, sur l'année 2025 ?
+modele-02	Combien de chaises de bureau (FURN_7777) ont été retournées par les clients entre janvier et juin 2026 ?
+modele-02	Comparez les livraisons de bureaux d'angle (FURN_1118 et E-COM06) entre San Francisco et Chicago au premier semestre 2026.
+modele-02	Quel fournisseur a eu le plus de retards de livraison sur ses commandes d'achat en 2025 ?
+modele-02	Comment a évolué, mois par mois, la ponctualité d'Acme Corporation entre novembre 2024 et octobre 2025 ?
+modele-02	Quel est le délai moyen entre la date promise et la date de réception réelle pour les commandes passées à Wood Corner en 2026 ?
+modele-02	Quel est le stock actuel de grandes tables de réunion (FURN_6741) dans chaque entrepôt, et combien d'unités sont attendues en entrée prochainement ?
+modele-02	Quelles commandes d'achat encore en cours concernent Gemini Furniture, et pour quelles quantités ?
+modele-02	Quel a été le mois de plus forte activité en livraisons à Chicago entre novembre 2024 et octobre 2025 ?
+modele-02	Quel était le prix moyen d'achat de la lampe de bureau (FURN_8888) chez chacun de nos fournisseurs en 2025 ?
+modele-02	Quelle est la marge réalisée sur les ventes de Flipovers (FURN_9001) au deuxième trimestre 2026 ?
+modele-02	Quel est le nom du client qui a passé le plus de commandes en 2025 ?
+modele-03	Combien de chaises de bureau noires (FURN_0269) avons-nous actuellement en stock dans l'entrepôt de Chicago ?
+modele-03	Quel a été le montant total hors taxes des livraisons clients effectuées par la société de San Francisco au cours du premier trimestre 2026 ?
+modele-03	Peux-tu me donner le classement des trois articles les plus vendus en volume sur l'ensemble des deux entrepôts entre janvier et juin 2025 ?
+modele-03	Comment a évolué le taux de ponctualité du fournisseur Azure Interior, mois par mois, entre novembre 2024 et octobre 2025 ?
+modele-03	Quelle société, entre San Francisco et Chicago, a enregistré le plus grand nombre de retours clients sur l'année 2025 ?
+modele-03	Quelles commandes d'achat passées auprès de Wood Corner sont toujours en attente de réception à la fin octobre 2026 ?
+modele-03	Le prix d'achat unitaire de la grande table de réunion (FURN_6741) chez Gemini Furniture a-t-il augmenté entre 2025 et 2026 ?
+modele-03	Pour l'entrepôt de San Francisco, quelles sont les entrées et sorties prévues pour les bureaux pour quatre personnes (FURN_8220) en novembre 2026 ?
+modele-03	Quel fournisseur a accusé le retard moyen de livraison le plus important sur nos commandes du second semestre 2025 ?
+modele-03	Avons-nous livré plus de bureaux d'angle avec siège à droite (E-COM06) ou avec siège à gauche (FURN_1118) sur la période allant du 1er novembre 2024 au 31 octobre 2026 ?
+modele-03	Quel a été le montant total de nos achats auprès d'Acme Corporation et Ready Mat réunis durant l'été 2026 (juillet et août) ?
+modele-03	Quel est le nom du commercial qui a réalisé le plus gros chiffre d'affaires sur les ventes de grandes armoires (E-COM07) à Chicago en 2025 ?
+modele-04	Quel est le stock actuel de chaises de bureau noires dans l'entrepôt de Chicago ?
+modele-04	Combien de grandes tables de réunion ont été livrées à San Francisco au premier trimestre 2026 ?
+modele-04	Quel a été le chiffre d'affaires hors taxes généré par les ventes de bureaux pour quatre personnes sur l'ensemble de l'année 2025 ?
+modele-04	Quel fournisseur a affiché le meilleur taux de ponctualité entre janvier 2026 et juin 2026 ?
+modele-04	Quels sont les trois articles les plus vendus en volume à Chicago au cours de l'année 2025 ?
+modele-04	Comment ont évolué nos livraisons de lampes de bureau mois par mois entre novembre 2024 et avril 2025 à San Francisco ?
+modele-04	Avons-nous suffisamment de stock disponible ou d'entrées prévues pour honorer les commandes en cours de grandes armoires à San Francisco ?
+modele-04	Quel fournisseur a accusé le plus de retards de livraison sur nos commandes d'achat au second semestre 2025 ?
+modele-04	Quel article a enregistré le plus grand nombre de retours clients sur l'ensemble de la période allant de novembre 2024 à octobre 2026 ?
+modele-04	Quelle société, entre San Francisco et Chicago, a réalisé le plus gros montant de ventes hors taxes en septembre 2026 ?
+modele-04	Le prix d'achat unitaire des tiroirs noirs auprès de Wood Corner a-t-il augmenté entre 2025 et 2026 ?
+modele-04	Quel commercial a validé le plus de commandes de vente à Chicago au troisième trimestre 2026 ?
+modele-05	Combien d’armoires avec portes (E-COM11) ont été livrées à San Francisco en mars 2026 ?
+modele-05	Quels sont les cinq articles les plus livrés en quantité à Chicago au deuxième trimestre 2026 ?
+modele-05	Comparez le montant hors taxes total livré à San Francisco et à Chicago entre le 1er janvier 2026 et le 30 juin 2026.
+modele-05	Quel fournisseur a le meilleur taux de ponctualité sur l’ensemble de la période du 1er novembre 2024 au 31 octobre 2026, et comment évolue-t-il mois par mois en 2026 ?
+modele-05	Quel est le stock prévisionnel de la Grande armoire (E-COM07) dans chaque entrepôt à la fin du mois de septembre 2026, en tenant compte des entrées et sorties prévues ?
+modele-05	Quelles commandes d’achat encore en cours concernent le fournisseur Wood Corner, et quelles sont leurs dates promises de réception ?
+modele-05	Quel article a enregistré le plus grand nombre de retours clients à Chicago au premier semestre 2025 ?
+modele-05	Quels sont les trois fournisseurs les plus retardataires en moyenne sur les réceptions de commandes d’achat entre avril 2025 et mars 2026 ?
+modele-05	Combien de commandes de vente encore en cours existent pour la société de San Francisco au 31 octobre 2026, et quels articles représentent les plus grandes quantités ?
+modele-05	Quelle est l’évolution mensuelle des quantités livrées de chaises de conférence (E-COM12 et E-COM13) à San Francisco entre janvier 2025 et décembre 2025 ?
+modele-05	Quel est le montant hors taxes moyen par livraison pour le Bureau d’angle avec siège à droite (E-COM06) à Chicago au troisième trimestre 2026 ?
+modele-05	Quel article a le meilleur taux de marge sur l’ensemble de la période, et ce classement est-il différent entre San Francisco et Chicago ?
+modele-06	Au premier semestre 2025, quelles quantités de FURN_7777 ont été livrées à San Francisco et à Chicago, et pour quels montants hors taxes ?
+modele-06	Quels articles ont enregistré le plus de retours dans chaque entrepôt entre le 1er novembre 2024 et le 31 octobre 2026 ?
+modele-06	Comment les montants hors taxes des livraisons ont-ils évolué, mois par mois, en 2025 à San Francisco et à Chicago ?
+modele-06	Quels fournisseurs ont été les plus ponctuels et les moins ponctuels en 2025, et comment leur ponctualité a-t-elle évolué au fil des mois ?
+modele-06	Pour les commandes d’achat auprès de Wood Corner reçues entre janvier et juin 2026, quels ont été les retards entre les dates promises et les dates de réception ?
+modele-06	Au 31 octobre 2026, quels articles avaient le stock le plus faible dans chaque entrepôt, en tenant compte des entrées et sorties prévues ?
+modele-06	Au 31 octobre 2026, combien de commandes de vente et de commandes d’achat étaient encore en cours pour chaque société ?
+modele-06	En 2026, quel fournisseur a occasionné le plus grand nombre de jours de retard cumulés sur les commandes reçues ?
+modele-06	Peut-on calculer la marge nette par article pour les livraisons effectuées en 2025, en tenant compte des coûts de transport et autres frais ?
+modele-07	Combien de bureaux d'angle avec siège à droite (E-COM06) ont été livrés à San Francisco et à Chicago au cours du premier semestre 2025 ?
+modele-07	Quels sont les cinq articles les plus vendus en quantité dans les deux entrepôts entre novembre 2024 et octobre 2026 ?
+modele-07	Quel a été le chiffre d'affaires hors taxes généré par les livraisons à San Francisco et à Chicago au cours de l'année 2025 ?
+modele-07	Combien de chaises de bureau noires (FURN_0269) ont été retournées par les clients au cours du deuxième trimestre 2026, et quelle est leur valeur totale hors taxes ?
+modele-07	Quels articles ont connu la plus forte augmentation des ventes entre le premier semestre 2025 et le premier semestre 2026 ?
+modele-07	Quel entrepôt dispose actuellement du stock le plus important de grandes armoires (E-COM07), et quelles sont les quantités disponibles dans chaque ville ?
+modele-07	Quels sont les fournisseurs qui ont enregistré le plus de retards de livraison entre novembre 2025 et octobre 2026 ?
+modele-07	Quel fournisseur a été le plus ponctuel au cours du premier semestre 2026, et comment son taux de ponctualité a-t-il évolué par rapport au second semestre 2025 ?
+modele-07	Quelles commandes d'achat sont encore en attente de réception au 31 octobre 2026, et quelles sont celles qui ont dépassé leur date de livraison promise ?
+modele-07	Quels articles présentent un risque de rupture de stock dans les entrepôts de San Francisco et de Chicago, compte tenu des sorties prévues et des entrées attendues ?
+modele-07	Compare les quantités de chaises de conférence (E-COM12 et E-COM13) livrées à San Francisco et à Chicago pendant l'année 2025. Quelle ville en a reçu le plus ?
+modele-07	Quels sont les trois fournisseurs auprès desquels l'entreprise a dépensé le plus en achats au cours de l'année 2025 ?
+modele-07	Comment les ventes mensuelles de la grande table de réunion (FURN_6741) ont-elles évolué entre novembre 2024 et octobre 2026 dans les deux villes ?
+modele-07	Combien de commandes de vente étaient encore en cours au 31 octobre 2026, et quels articles étaient les plus représentés dans ces commandes ?
+modele-07	Existe-t-il des articles pour lesquels les quantités retournées par les clients ont augmenté entre le premier et le second semestre 2026 ? Si oui, lesquels et dans quelles proportions ?

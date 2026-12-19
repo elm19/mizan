@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-name="mizan_copilot.CopilotModelField">
+        <t t-call="web.SelectionField"/>
+        <div t-if="this.list.notice" class="o_mizan_models_notice text-muted small" role="status"
+             t-out="this.list.notice"/>
+    </t>
+
+</templates>

@@ -1,0 +1,27 @@
+# Registre jetable de l'itération de démonstration (plan HITL-04, lot 1, décision 7). Lancé et supprimé, volume
+# compris, par eval/scripts/iteration_corrections.py, qui tire son mot de passe au hasard à chaque fois : il n'a
+# rien à voir avec le registre du copilote (copilot_service/docker-compose.yml, port 5434). Sans container_name,
+# il ne peut pas prendre la place d'un autre conteneur.
+
+name: mizan-iteration
+
+services:
+  registre:
+    image: postgres:16.15
+    environment:
+      POSTGRES_USER: mizan_registre
+      POSTGRES_DB: copilot_registry
+      POSTGRES_PASSWORD: ${MIZAN_REGISTRY_PASSWORD:?tiré au hasard par iteration_corrections.py}
+    ports:
+      - "127.0.0.1:15435:5432"
+    volumes:
+      - registre:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mizan_registre -d copilot_registry"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    restart: "no"
+
+volumes:
+  registre:
