@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="ir_cron_replenishment_agents" model="ir.cron">
+        <field name="name">Demand Planning: training of the replenishment agents</field>
+        <field name="model_id" ref="model_replenishment_agent"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_run_trainings()</field>
+        <field name="user_id" ref="base.user_root"/>
+        <!-- Triggered by the trainings; the rest of the time, it has nothing to do. -->
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+    </record>
+    <record id="ir_cron_replenishment_orders" model="ir.cron">
+        <field name="name">Demand Planning: daily decisions and orders of the agents</field>
+        <field name="model_id" ref="stock.model_stock_warehouse_orderpoint"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_order_from_agents()</field>
+        <field name="user_id" ref="base.user_root"/>
+        <!-- Only for the products whose method is Reinforcement Learning. -->
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+        <field name="nextcall" eval="(DateTime.now() + relativedelta(days=1)).strftime('%Y-%m-%d 03:00:00')"/>
+    </record>
+</odoo>

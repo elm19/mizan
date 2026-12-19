@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.planning</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="stock.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <block id="schedule_info" position="inside">
+                <setting id="replenishment_planning" company_dependent="1" string="Replenishment Planning"
+                    help="Default settings of the reordering rules computed from the sales history or from a demand forecast">
+                    <div class="content-group">
+                        <div class="row mt16">
+                            <label for="planning_frequency" class="col-lg-5 o_light_label"/>
+                            <field name="planning_frequency"/>
+                        </div>
+                        <div class="row">
+                            <label for="planning_service_level" class="col-lg-5 o_light_label"/>
+                            <field name="planning_service_level" widget="percentage"/>
+                        </div>
+                        <div class="row">
+                            <label for="planning_model_id" class="col-lg-5 o_light_label"/>
+                            <field name="planning_model_id" options="{'no_create': True}" placeholder="First model of the list"/>
+                        </div>
+                        <div class="row mt16">
+                            <label for="planning_holding_rate" class="col-lg-5 o_light_label"/>
+                            <div class="col-lg-7 ps-0">
+                                <field name="planning_holding_rate" widget="percentage" class="oe_inline"/> of the product cost per year
+                            </div>
+                        </div>
+                        <div class="row">
+                            <label for="planning_stockout_cost" class="col-lg-5 o_light_label"/>
+                            <div class="col-lg-7 ps-0">
+                                <field name="planning_stockout_cost" widget="monetary" options="{'currency_field': 'company_currency_id'}" class="oe_inline"/> per missing unit
+                            </div>
+                        </div>
+                        <div class="row">
+                            <label for="planning_order_cost" class="col-lg-5 o_light_label"/>
+                            <div class="col-lg-7 ps-0">
+                                <field name="planning_order_cost" widget="monetary" options="{'currency_field': 'company_currency_id'}" class="oe_inline"/> per purchase order
+                            </div>
+                        </div>
+                        <p class="text-muted mt-2">These costs apply to every product, unless others are entered on it.</p>
+                        <div class="row mt16">
+                            <label for="planning_run_hour" string="Compute at" class="col-lg-5 o_light_label"/>
+                            <field name="planning_run_hour"/>
+                        </div>
+                        <div class="row">
+                            <label for="planning_run_weekday" string="Weekly products on" class="col-lg-5 o_light_label"/>
+                            <field name="planning_run_weekday"/>
+                        </div>
+                        <div class="row">
+                            <label for="planning_run_monthday" string="Monthly products on day" class="col-lg-5 o_light_label"/>
+                            <field name="planning_run_monthday"/>
+                        </div>
+                        <p class="text-muted mt-2">Each product is computed as often as it is replenished, unless another frequency is chosen on it. Each forecasting model tells how often it learns the latest sales.</p>
+                    </div>
+                    <div class="content-group mb-2">
+                        <div class="fw-bold">Orders decided by the agents</div>
+                        <div class="o_row">
+                            <field name="planning_auto_confirm" class="oe_inline"/>
+                            <label for="planning_auto_confirm" string="Confirm them automatically"/>
+                        </div>
+                        <div class="row" invisible="not planning_auto_confirm">
+                            <label for="planning_auto_confirm_limit" class="col-lg-5 o_light_label"/>
+                            <field name="planning_auto_confirm_limit" widget="monetary" options="{'currency_field': 'company_currency_id'}"/>
+                        </div>
+                        <p class="text-muted mt-2">Off: they stay requests for quotation. On: those above the maximum amount still wait for a person.</p>
+                    </div>
+                    <button name="%(stock_demand_forecast.action_demand_forecast_model)d" type="action" string="Forecasting Models" class="btn-link" icon="arrow_forward"/>
+                </setting>
+            </block>
+        </field>
+    </record>
+</odoo>

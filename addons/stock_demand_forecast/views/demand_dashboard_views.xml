@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- One product at a time: adding up the demand of different products means nothing. -->
+    <record id="action_demand_dashboard" model="ir.actions.client">
+        <field name="name">Forecast vs Sales</field>
+        <field name="tag">stock_demand_forecast.dashboard</field>
+        <field name="path">demand-forecast</field>
+    </record>
+
+    <menuitem id="menu_demand_analysis" name="Analysis" parent="menu_demand_planning_root" sequence="30"/>
+    <menuitem id="menu_demand_dashboard" action="action_demand_dashboard" parent="menu_demand_analysis" sequence="10"/>
+    <menuitem id="menu_demand_forecast_line" name="Figures per Period" action="action_demand_forecast_line" parent="menu_demand_analysis" sequence="20"/>
+</odoo>

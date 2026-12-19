@@ -1,0 +1,27 @@
+id,name,model_id,group_id/id,operation,domain
+access_demand_forecast_model_user,demand.forecast.model user,demand.forecast.model,stock.group_stock_user,r,
+access_demand_forecast_model_manager,demand.forecast.model manager,demand.forecast.model,stock.group_stock_manager,crud,
+access_demand_forecast_user,demand.forecast user,demand.forecast,stock.group_stock_user,r,
+access_demand_forecast_manager,demand.forecast manager,demand.forecast,stock.group_stock_manager,crud,
+demand_forecast_comp_rule,Demand forecast multi-company,demand.forecast,,crud,"[('company_id', 'in', company_ids)]"
+access_demand_forecast_line_user,demand.forecast.line user,demand.forecast.line,stock.group_stock_user,r,
+access_demand_forecast_line_manager,demand.forecast.line manager,demand.forecast.line,stock.group_stock_manager,crud,
+demand_forecast_line_comp_rule,Demand forecast period multi-company,demand.forecast.line,,crud,"[('company_id', 'in', company_ids)]"
+access_stock_orderpoint_component_user,stock.orderpoint.component user,stock.orderpoint.component,stock.group_stock_user,r,
+access_stock_orderpoint_component_manager,stock.orderpoint.component manager,stock.orderpoint.component,stock.group_stock_manager,crud,
+stock_orderpoint_component_comp_rule,Planned component multi-company,stock.orderpoint.component,,crud,"[('company_id', 'in', company_ids)]"
+access_demand_forecast_training_user,demand.forecast.training user,demand.forecast.training,stock.group_stock_user,r,
+access_demand_forecast_training_manager,demand.forecast.training manager,demand.forecast.training,stock.group_stock_manager,crud,
+demand_forecast_training_comp_rule,Demand model training multi-company,demand.forecast.training,,crud,"[('company_id', 'in', company_ids)]"
+access_demand_forecast_train,demand.forecast.train,demand.forecast.train,stock.group_stock_manager,crud,
+access_replenishment_agent_user,replenishment.agent user,replenishment.agent,stock.group_stock_user,r,
+access_replenishment_agent_manager,replenishment.agent manager,replenishment.agent,stock.group_stock_manager,crud,
+replenishment_agent_comp_rule,Replenishment agent multi-company,replenishment.agent,,crud,"[('company_id', 'in', company_ids)]"
+access_replenishment_evaluation_user,replenishment.evaluation user,replenishment.evaluation,stock.group_stock_user,r,
+access_replenishment_evaluation_manager,replenishment.evaluation manager,replenishment.evaluation,stock.group_stock_manager,crud,
+replenishment_evaluation_comp_rule,Replenishment evaluation multi-company,replenishment.evaluation,,crud,"[('company_id', 'in', company_ids)]"
+access_replenishment_evaluation_line_user,replenishment.evaluation.line user,replenishment.evaluation.line,stock.group_stock_user,r,
+replenishment_evaluation_line_comp_rule,Replenishment evaluation result multi-company,replenishment.evaluation.line,,crud,"[('company_id', 'in', company_ids)]"
+access_replenishment_decision_user,replenishment.decision user,replenishment.decision,stock.group_stock_user,r,
+access_replenishment_decision_purchase,replenishment.decision purchase user,replenishment.decision,purchase.group_purchase_user,r,
+replenishment_decision_comp_rule,Replenishment decision multi-company,replenishment.decision,,crud,"[('company_id', 'in', company_ids)]"

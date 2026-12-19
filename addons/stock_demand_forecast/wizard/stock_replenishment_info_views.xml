@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_stock_replenishment_info" model="ir.ui.view">
+        <field name="name">stock.replenishment.info.form.planning</field>
+        <field name="model">stock.replenishment.info</field>
+        <field name="inherit_id" ref="stock.view_stock_replenishment_info"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='based_on']/../.." position="attributes">
+                <attribute name="invisible">planning_mode != 'manual'</attribute>
+            </xpath>
+            <xpath expr="//field[@name='based_on']/../.." position="after">
+                <div invisible="planning_mode == 'manual'" colspan="2">
+                    <h2>Computed Min - Max</h2>
+                    <table class="table table-borderless table-sm">
+                        <tbody>
+                            <tr>
+                                <td>Demand during lead time</td>
+                                <td class="text-end"><field name="lead_demand_qty"/></td>
+                            </tr>
+                            <tr>
+                                <td>Safety stock</td>
+                                <td class="text-end"><field name="safety_stock_qty"/></td>
+                            </tr>
+                            <tr class="table-secondary">
+                                <td>Min</td>
+                                <td class="text-end"><field name="product_min_qty" readonly="1"/></td>
+                            </tr>
+                            <tr>
+                                <td>Demand between orders</td>
+                                <td class="text-end"><field name="cycle_demand_qty"/></td>
+                            </tr>
+                            <tr class="table-secondary">
+                                <td>Max</td>
+                                <td class="text-end"><field name="product_max_qty" readonly="1"/></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <field name="planning_mode" invisible="1"/>
+                    <button name="action_open_planning" type="object" string="Open Planning" class="btn-link px-0" icon="arrow_forward"/>
+                </div>
+            </xpath>
+        </field>
+    </record>
+</odoo>

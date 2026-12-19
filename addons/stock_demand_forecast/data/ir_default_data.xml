@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- Costs of the companies that did not choose theirs in the settings. -->
+    <record id="default_planning_holding_rate" model="ir.default">
+        <field name="field_id" ref="field_product_product__planning_holding_rate"/>
+        <field name="json_value">0.2</field>
+    </record>
+    <record id="default_planning_stockout_cost" model="ir.default">
+        <field name="field_id" ref="field_product_product__planning_stockout_cost"/>
+        <field name="json_value">5.0</field>
+    </record>
+    <record id="default_planning_order_cost" model="ir.default">
+        <field name="field_id" ref="field_product_product__planning_order_cost"/>
+        <field name="json_value">20.0</field>
+    </record>
+</odoo>

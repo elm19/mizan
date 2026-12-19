@@ -1,0 +1,36 @@
+.o_field_widget.o_field_demand_forecast_chart {
+    display: block;
+    width: 100%;
+}
+
+.o_demand_chart {
+    height: 340px;
+}
+
+.o_demand_dashboard {
+    .o_demand_product {
+        width: 280px;
+    }
+
+    .o_demand_accuracy_bar {
+        height: 8px;
+        border-radius: 4px;
+        background-color: rgba($o-info, 0.15);
+
+        > div {
+            height: 100%;
+            border-radius: 4px;
+            background-color: $o-info;
+        }
+    }
+}
+
+.o_demand_explanation {
+    white-space: pre-line;
+}
+
+.o_demand_training {
+    .o_demand_steps {
+        max-height: 50vh;
+    }
+}

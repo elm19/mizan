@@ -1,0 +1,5 @@
+.env
+.claude/
+backups/
+__pycache__/
+*.py[cod]

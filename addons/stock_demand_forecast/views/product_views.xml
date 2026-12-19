@@ -1,0 +1,257 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Main screen of the app: one line per product or component -->
+    <record id="view_product_planning_list" model="ir.ui.view">
+        <field name="name">product.product.planning.list</field>
+        <field name="model">product.product</field>
+        <field name="priority">100</field>
+        <field name="arch" type="xml">
+            <list editable="bottom" multi_edit="1" create="0" delete="0" default_order="default_code, id">
+                <header>
+                    <button name="action_train_planning" type="object" string="Train" class="btn-primary" display="always" title="Train the models of the selected products, or of all of them, then compute the quantities"/>
+                    <button name="action_compute_planning" type="object" string="Compute" class="btn-secondary" display="always" title="Compute the quantities of the selected products, or of all of them, with the models as they are"/>
+                    <button name="action_decide" type="object" string="Decide and Order" class="btn-secondary" display="always" title="Let the agents of the selected products, or of all of them, decide for today and create the requests for quotation"/>
+                </header>
+                <field name="planning_rule_id" column_invisible="True"/>
+                <field name="default_code" string="Reference" readonly="1" optional="hide"/>
+                <field name="name" string="Product" readonly="1"/>
+                <field name="product_template_variant_value_ids" string="Variant" widget="many2many_tags" readonly="1" optional="show" groups="product.group_product_variant"/>
+                <field name="planning_role" width="115px" widget="badge" decoration-primary="planning_role == 'finished'" decoration-info="planning_role in ('component', 'subassembly')" optional="show"/>
+                <field name="planning_mode" string="Method" width="130px" placeholder="Choose a method"/>
+                <field name="planning_policy" width="120px" optional="show" readonly="planning_mode not in ('history', 'forecast')" invisible="planning_mode not in ('history', 'forecast')"/>
+                <field name="planning_shelf_life_days" string="Shelf Life (Days)" width="80px" optional="hide" readonly="planning_mode not in ('history', 'forecast')" invisible="planning_mode not in ('history', 'forecast')"/>
+                <field name="planning_frequency" width="85px" readonly="planning_mode not in ('history', 'forecast')" invisible="planning_mode not in ('history', 'forecast')"/>
+                <field name="planning_model_id" string="Model" width="130px" options="{'no_create': True}" readonly="planning_mode != 'forecast'" invisible="planning_mode != 'forecast'" required="planning_mode == 'forecast'"/>
+                <field name="planning_agent_id" width="130px" options="{'no_create': True}" readonly="planning_mode != 'agent'" invisible="planning_mode != 'agent'"/>
+                <field name="planning_status" width="105px" widget="badge" decoration-success="planning_status == 'ready'" decoration-warning="planning_status in ('to_train', 'to_compute')" decoration-danger="planning_status == 'failed'"/>
+                <button name="action_train_planning" type="object" string="Train" icon="school" invisible="planning_status != 'to_train'"/>
+                <button name="action_compute_planning" type="object" string="Compute" icon="calculate" invisible="planning_status not in ('to_compute', 'failed')"/>
+                <field name="planning_state" string="Result" optional="show" width="145px" widget="badge" decoration-success="planning_state == 'good'" decoration-warning="planning_state in ('weak', 'outdated')" decoration-info="planning_state == 'average'" decoration-muted="planning_state == 'none'" invisible="planning_mode != 'forecast'"/>
+                <field name="planning_accuracy" width="80px" widget="percentage" invisible="planning_state not in ('good', 'weak', 'outdated')"/>
+                <field name="planning_trigger" width="85px" optional="hide" readonly="not planning_mode" invisible="not planning_mode"/>
+                <field name="qty_available" width="90px" string="On Hand" optional="show" decoration-danger="planning_mode and qty_available &lt; planning_min_qty"/>
+                <field name="planning_min_qty" width="80px" readonly="planning_mode != 'manual'" invisible="not planning_mode or planning_mode == 'agent' or (planning_mode != 'manual' and planning_policy == 'fresh')"/>
+                <field name="planning_max_qty" width="80px" readonly="planning_mode != 'manual'" invisible="not planning_mode or planning_mode == 'agent' or (planning_mode != 'manual' and planning_policy == 'fresh')"/>
+                <field name="planning_to_order" width="80px" optional="show" decoration-bf="planning_to_order &gt; 0" invisible="not planning_mode"/>
+                <field name="planning_updated_on" optional="hide"/>
+                <field name="planning_next_run" optional="hide"/>
+                <button name="action_view_demand_dashboard" type="object" string="Chart" icon="area_chart" invisible="not planning_updated_on or planning_mode not in ('history', 'forecast')"/>
+                <button name="action_open_planning" type="object" string="Details" icon="arrow_forward" invisible="not planning_rule_id"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_product_planning_search" model="ir.ui.view">
+        <field name="name">product.product.planning.search</field>
+        <field name="model">product.product</field>
+        <field name="priority">100</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name" string="Product" filter_domain="['|', ('default_code', 'ilike', self), ('name', 'ilike', self)]"/>
+                <field name="categ_id" filter_domain="[('categ_id', 'child_of', raw_value)]"/>
+                <filter string="No Method Yet" name="not_planned" domain="[('planning_mode', '=', False)]"/>
+                <filter string="Manual" name="manual" domain="[('planning_mode', '=', 'manual')]"/>
+                <filter string="Sales History" name="history" domain="[('planning_mode', '=', 'history')]"/>
+                <filter string="Demand Forecast" name="forecast" domain="[('planning_mode', '=', 'forecast')]"/>
+                <filter string="Reinforcement Learning" name="agent" domain="[('planning_mode', '=', 'agent')]"/>
+                <separator/>
+                <filter string="Manufactured" name="manufactured" domain="[('bom_ids', '!=', False)]"/>
+                <filter string="Components" name="components" domain="[('bom_line_ids', '!=', False)]"/>
+                <filter string="Purchased" name="purchased" domain="[('seller_ids', '!=', False)]"/>
+                <separator/>
+                <filter string="Can be Sold" name="sold" domain="[('sale_ok', '=', True)]"/>
+                <group>
+                    <filter string="Category" name="group_by_category" context="{'group_by': 'categ_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_product_planning" model="ir.actions.act_window">
+        <field name="name">Replenishment Methods</field>
+        <field name="res_model">product.product</field>
+        <field name="path">demand-planning</field>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="view_product_planning_list"/>
+        <field name="search_view_id" ref="view_product_planning_search"/>
+        <field name="domain">[('type', '=', 'consu')]</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No product to plan</p>
+            <p>The products and components appear here, to choose how they are replenished.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_product_planning" name="Products" action="action_product_planning"
+        parent="menu_demand_planning_root" sequence="10"/>
+
+    <!-- Costs -->
+    <record id="view_product_costs_list" model="ir.ui.view">
+        <field name="name">product.product.costs.list</field>
+        <field name="model">product.product</field>
+        <field name="priority">110</field>
+        <field name="arch" type="xml">
+            <list editable="bottom" multi_edit="1" create="0" delete="0" default_order="default_code, id">
+                <header>
+                    <button name="action_reset_costs" type="object" string="Use the Company Costs" class="btn-secondary"/>
+                </header>
+                <field name="cost_currency_id" column_invisible="True"/>
+                <field name="default_code" string="Reference" readonly="1" optional="hide"/>
+                <field name="name" string="Product" readonly="1"/>
+                <field name="product_template_variant_value_ids" string="Variant" widget="many2many_tags" readonly="1" optional="show" groups="product.group_product_variant"/>
+                <field name="planning_role" widget="badge" decoration-primary="planning_role == 'finished'" decoration-info="planning_role in ('component', 'subassembly')" optional="show"/>
+                <field name="standard_price" string="Product Cost" widget="monetary" options="{'currency_field': 'cost_currency_id'}" readonly="1"/>
+                <field name="planning_holding_rate" width="180px" widget="percentage"/>
+                <field name="planning_holding_day_cost" width="175px"/>
+                <field name="planning_stockout_cost" string="Stockout Cost per Unit" width="165px" widget="monetary" options="{'currency_field': 'cost_currency_id'}"/>
+                <field name="planning_order_cost" widget="monetary" options="{'currency_field': 'cost_currency_id'}"/>
+                <field name="planning_has_own_costs" widget="boolean"/>
+                <button name="action_reset_costs" type="object" string="Reset" icon="undo" title="Use the costs of the company" invisible="not planning_has_own_costs"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_product_costs" model="ir.actions.act_window">
+        <field name="name">Costs</field>
+        <field name="res_model">product.product</field>
+        <field name="path">replenishment-costs</field>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="view_product_costs_list"/>
+        <field name="search_view_id" ref="view_product_planning_search"/>
+        <field name="domain">[('type', '=', 'consu')]</field>
+        <field name="context">{'search_default_purchased': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No purchased product</p>
+            <p>The costs of storing, missing and ordering each product appear here. They come from the settings until others are entered.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_demand_purchasing" name="Purchasing" parent="menu_demand_planning_root" sequence="15"/>
+    <menuitem id="menu_product_costs" action="action_product_costs" parent="menu_demand_purchasing" sequence="10"/>
+
+    <!-- On the product itself -->
+    <record id="product_normal_form_view" model="ir.ui.view">
+        <field name="name">product.product.form.planning</field>
+        <field name="model">product.product</field>
+        <field name="inherit_id" ref="product.product_normal_form_view"/>
+        <field name="arch" type="xml">
+            <page name="inventory" position="after">
+                <page string="Replenishment" name="planning" invisible="type != 'consu' or not id" groups="stock.group_stock_manager">
+                    <div class="alert alert-warning" role="alert" invisible="not planning_warning">
+                        <field name="planning_warning"/>
+                    </div>
+                    <div class="alert alert-info" role="alert" invisible="planning_status != 'to_train'">
+                        This model was never trained on this product with these settings. Nothing runs until you click Train.
+                    </div>
+                    <div class="d-flex align-items-center gap-2 mb-3" invisible="planning_mode not in ('history', 'forecast')">
+                        <button name="action_train_planning" type="object" string="Train" class="btn-primary" invisible="planning_mode != 'forecast'"/>
+                        <button name="action_compute_planning" type="object" string="Compute" class="btn-secondary" invisible="planning_status == 'to_train'"/>
+                        <button name="action_view_demand_dashboard" type="object" string="Forecast vs Sales" class="btn-link" invisible="not planning_updated_on"/>
+                        <field name="planning_status" widget="badge" decoration-success="planning_status == 'ready'" decoration-warning="planning_status in ('to_train', 'to_compute')" decoration-danger="planning_status == 'failed'" invisible="not planning_status"/>
+                    </div>
+                    <div class="d-flex align-items-center gap-2 mb-3" invisible="planning_mode != 'agent'">
+                        <button name="action_decide" type="object" string="Decide and Order" class="btn-primary" title="What the daily job does, now. A product is ordered once a day at most."/>
+                        <button name="action_view_decisions" type="object" string="Decisions" class="btn-link"/>
+                    </div>
+                    <group>
+                        <group string="Method">
+                            <field name="planning_rule_id" invisible="1"/>
+                            <field name="planning_mode" widget="radio"/>
+                            <field name="planning_agent_id" options="{'no_create': True}" invisible="planning_mode != 'agent'" required="planning_mode == 'agent'"/>
+                            <field name="planning_decision_id" invisible="planning_mode != 'agent' or not planning_decision_id"/>
+                            <field name="planning_model_id" options="{'no_create': True}" invisible="planning_mode != 'forecast'" required="planning_mode == 'forecast'"/>
+                            <label for="planning_history_months" invisible="planning_mode != 'history'"/>
+                            <div class="o_row" invisible="planning_mode != 'history'">
+                                <field name="planning_history_months" class="oe_inline"/> months of sales
+                            </div>
+                            <field name="planning_frequency" invisible="planning_mode not in ('history', 'forecast')"/>
+                            <label for="planning_frequency_days" invisible="planning_mode not in ('history', 'forecast') or planning_frequency != 'custom'"/>
+                            <div class="o_row" invisible="planning_mode not in ('history', 'forecast') or planning_frequency != 'custom'">
+                                <field name="planning_frequency_days" class="oe_inline"/> days
+                            </div>
+                            <field name="planning_policy" invisible="planning_mode not in ('history', 'forecast')"/>
+                            <label for="planning_shelf_life_days" invisible="planning_mode not in ('history', 'forecast')"/>
+                            <div class="o_row" invisible="planning_mode not in ('history', 'forecast')">
+                                <field name="planning_shelf_life_days" class="oe_inline"/> days<span class="text-muted ms-2" invisible="planning_shelf_life_days">(0: does not expire)</span>
+                            </div>
+                            <field name="planning_service_level" widget="percentage" invisible="planning_mode not in ('history', 'forecast')"/>
+                            <field name="planning_trigger" invisible="not planning_mode or planning_mode == 'agent'"/>
+                            <field name="planning_run_frequency" invisible="planning_mode not in ('history', 'forecast')"/>
+                            <field name="planning_next_run" invisible="not planning_next_run"/>
+                        </group>
+                        <group string="Quantities" invisible="not planning_mode or planning_mode == 'agent'">
+                            <field name="planning_min_qty" readonly="planning_mode != 'manual'" invisible="not planning_mode or planning_mode == 'agent' or (planning_mode != 'manual' and planning_policy == 'fresh')"/>
+                            <field name="planning_max_qty" readonly="planning_mode != 'manual'" invisible="not planning_mode or planning_mode == 'agent' or (planning_mode != 'manual' and planning_policy == 'fresh')"/>
+                            <field name="planning_to_order"/>
+                            <label for="planning_covers_from" string="For the Sales" invisible="not planning_covers_from"/>
+                            <div class="o_row" invisible="not planning_covers_from">
+                                <field name="planning_covers_from" class="oe_inline"/> to <field name="planning_covers_until" class="oe_inline"/>
+                            </div>
+                            <field name="planning_state" string="Trained Model" widget="badge" decoration-success="planning_state == 'good'" decoration-warning="planning_state in ('weak', 'outdated')" decoration-info="planning_state == 'average'" invisible="planning_mode != 'forecast'"/>
+                            <field name="planning_accuracy" widget="percentage" invisible="planning_state not in ('good', 'weak', 'outdated')"/>
+                            <field name="planning_updated_on" invisible="planning_mode not in ('history', 'forecast')"/>
+                            <button name="action_open_planning" type="object" string="Demand and Components" class="btn-link px-0" icon="arrow_forward" colspan="2" invisible="not planning_rule_id"/>
+                        </group>
+                        <group string="Costs" name="planning_costs">
+                            <field name="cost_currency_id" invisible="1"/>
+                            <label for="planning_holding_rate" string="Storage"/>
+                            <div class="o_row">
+                                <field name="planning_holding_rate" widget="percentage" class="oe_inline"/> of the product cost per year
+                            </div>
+                            <field name="planning_holding_day_cost"/>
+                            <label for="planning_stockout_cost"/>
+                            <div class="o_row">
+                                <field name="planning_stockout_cost" widget="monetary" options="{'currency_field': 'cost_currency_id'}" class="oe_inline"/> per missing unit
+                            </div>
+                            <field name="planning_order_cost" widget="monetary" options="{'currency_field': 'cost_currency_id'}"/>
+                            <field name="planning_has_own_costs" invisible="1"/>
+                            <span class="text-muted" colspan="2" invisible="planning_has_own_costs">These are the costs of the company, from the settings.</span>
+                            <button name="action_reset_costs" type="object" string="Use the Company Costs" class="btn-link px-0" icon="undo" colspan="2" invisible="not planning_has_own_costs"/>
+                        </group>
+                        <group string="Why These Quantities" colspan="2" invisible="not planning_explanation or planning_mode not in ('history', 'forecast')">
+                            <field name="planning_explanation" nolabel="1" colspan="2"/>
+                        </group>
+                    </group>
+                </page>
+            </page>
+        </field>
+    </record>
+
+    <record id="product_template_only_form_view" model="ir.ui.view">
+        <field name="name">product.template.form.planning</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="product.product_template_only_form_view"/>
+        <field name="arch" type="xml">
+            <page name="inventory" position="after">
+                <page string="Replenishment" name="planning" invisible="type != 'consu' or not id" groups="stock.group_stock_manager">
+                    <p class="text-muted">The method applies until you change it. Nothing runs until you click Train or Compute, or until the next scheduled run.</p>
+                    <field name="product_variant_ids" nolabel="1">
+                        <list editable="bottom" create="0" delete="0">
+                            <field name="planning_rule_id" column_invisible="True"/>
+                            <field name="display_name" string="Product" readonly="1" column_invisible="parent.product_variant_count == 1"/>
+                            <field name="planning_mode" string="Method" width="125px" placeholder="Choose a method"/>
+                            <field name="planning_policy" width="120px" readonly="planning_mode not in ('history', 'forecast')" invisible="planning_mode not in ('history', 'forecast')"/>
+                            <field name="planning_shelf_life_days" string="Shelf Life (Days)" width="80px" optional="show" readonly="planning_mode not in ('history', 'forecast')" invisible="planning_mode not in ('history', 'forecast')"/>
+                            <field name="planning_frequency" width="85px" readonly="planning_mode not in ('history', 'forecast')" invisible="planning_mode not in ('history', 'forecast')"/>
+                            <field name="planning_model_id" string="Model" width="125px" options="{'no_create': True}" readonly="planning_mode != 'forecast'" invisible="planning_mode != 'forecast'" required="planning_mode == 'forecast'"/>
+                            <field name="planning_agent_id" width="130px" options="{'no_create': True}" readonly="planning_mode != 'agent'" invisible="planning_mode != 'agent'"/>
+                            <field name="planning_status" widget="badge" decoration-success="planning_status == 'ready'" decoration-warning="planning_status in ('to_train', 'to_compute')" decoration-danger="planning_status == 'failed'"/>
+                            <button name="action_train_planning" type="object" string="Train" icon="school" invisible="planning_mode != 'forecast'"/>
+                            <button name="action_compute_planning" type="object" string="Compute" icon="calculate" invisible="not planning_status or planning_status == 'to_train'"/>
+                            <field name="planning_state" string="Result" optional="hide" widget="badge" decoration-success="planning_state == 'good'" decoration-warning="planning_state in ('weak', 'outdated')" decoration-info="planning_state == 'average'" invisible="planning_mode != 'forecast'"/>
+                            <field name="planning_accuracy" optional="hide" widget="percentage" invisible="planning_state not in ('good', 'weak', 'outdated')"/>
+                            <field name="planning_trigger" optional="hide" readonly="not planning_mode" invisible="not planning_mode"/>
+                            <field name="planning_min_qty" width="75px" readonly="planning_mode != 'manual'" invisible="not planning_mode or planning_mode == 'agent' or (planning_mode != 'manual' and planning_policy == 'fresh')"/>
+                            <field name="planning_max_qty" width="75px" readonly="planning_mode != 'manual'" invisible="not planning_mode or planning_mode == 'agent' or (planning_mode != 'manual' and planning_policy == 'fresh')"/>
+                            <field name="planning_to_order" width="75px" invisible="not planning_mode"/>
+                            <field name="cost_currency_id" column_invisible="True"/>
+                            <field name="planning_holding_rate" optional="hide" widget="percentage"/>
+                            <field name="planning_stockout_cost" optional="hide" widget="monetary" options="{'currency_field': 'cost_currency_id'}"/>
+                            <field name="planning_order_cost" optional="hide" widget="monetary" options="{'currency_field': 'cost_currency_id'}"/>
+                            <button name="action_open_planning" type="object" string="Details" icon="arrow_forward" invisible="not planning_rule_id"/>
+                        </list>
+                    </field>
+                </page>
+            </page>
+        </field>
+    </record>
+</odoo>

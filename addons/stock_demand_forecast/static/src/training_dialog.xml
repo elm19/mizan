@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="stock_demand_forecast.Training">
+        <div class="o_demand_training p-3">
+            <div class="d-flex justify-content-between mb-1">
+                <span class="fw-bold o_demand_headline" t-out="this.headline"/>
+                <span class="text-muted"><t t-out="this.doneCount"/> / <t t-out="this.state.steps.length"/></span>
+            </div>
+            <div class="progress mb-3" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" t-att-aria-valuenow="this.progress">
+                <div class="progress-bar" t-att-class="{ 'progress-bar-striped progress-bar-animated': this.state.status === 'running' }" t-attf-style="width: {{ this.progress }}%"/>
+            </div>
+            <div t-if="this.state.curve" class="mb-3">
+                <div class="text-muted small">Learning curve of <t t-out="this.state.curve.title"/>: the error, or the cost of the stock, goes down as the agent plays</div>
+                <LearningCurve t-key="this.state.curve.index" curve="this.state.curve.points" height="140"/>
+            </div>
+            <div class="o_demand_steps overflow-auto border-top">
+                <div t-foreach="this.state.steps" t-as="step" t-key="step.index" class="o_demand_step d-flex align-items-start gap-2 py-2 border-bottom" t-att-data-status="step.status">
+                    <span class="text-center flex-shrink-0" style="width: 24px">
+                        <span t-if="step.status === 'running'" class="spinner-border spinner-border-sm text-primary" role="status" aria-label="Running"/>
+                        <i t-elif="step.status === 'done'" class="oi text-success" data-icon="check" role="img" aria-label="Done"/>
+                        <i t-elif="step.status === 'failed'" class="oi text-danger" data-icon="close" role="img" aria-label="Failed"/>
+                        <i t-else="" class="oi text-muted" data-icon="schedule" role="img" aria-label="Waiting"/>
+                    </span>
+                    <div class="flex-grow-1 min-w-0">
+                        <div><span class="fw-bold" t-out="step.title"/> <span class="text-muted" t-out="step.subtitle"/></div>
+                        <div t-if="step.result" class="small" t-out="step.result.summary"/>
+                        <div t-if="step.error" class="small text-danger" t-out="step.error"/>
+                    </div>
+                    <span t-if="step.result" class="badge rounded-pill flex-shrink-0" t-att-class="this.badgeClass(step)" t-out="step.result.state_label"/>
+                </div>
+            </div>
+            <div class="d-flex gap-2 pt-3">
+                <button t-if="this.state.status === 'waiting'" class="btn btn-primary o_demand_start" t-on-click="() => this.run()">Start</button>
+                <button t-if="this.state.status === 'running'" class="btn btn-secondary o_demand_stop" t-on-click="() => this.stop()">Stop</button>
+                <button t-if="this.state.status === 'stopped'" class="btn btn-primary" t-on-click="() => this.resume()">Resume</button>
+                <button t-if="this.state.status !== 'running'" class="btn o_demand_close" t-att-class="this.state.status === 'done' ? 'btn-primary' : 'btn-secondary'" t-on-click="() => this.close()">Close</button>
+                <button t-if="this.state.status === 'done' and this.trainCount" class="btn btn-secondary o_demand_results" t-on-click="() => this.viewResults()">View Trained Models</button>
+            </div>
+        </div>
+    </t>
+</templates>

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="forecast_model_linear_regression" model="demand.forecast.model">
+        <field name="name">Linear Regression</field>
+        <field name="algorithm">linear_regression</field>
+    </record>
+    <record id="forecast_model_exponential_smoothing" model="demand.forecast.model">
+        <field name="name">Exponential Smoothing</field>
+        <field name="algorithm">exponential_smoothing</field>
+        <field name="sequence">20</field>
+    </record>
+    <record id="forecast_model_intermittent_demand" model="demand.forecast.model">
+        <field name="name">Intermittent Demand</field>
+        <field name="algorithm">intermittent_demand</field>
+        <field name="sequence">30</field>
+    </record>
+    <record id="forecast_model_rl_bandit" model="demand.forecast.model">
+        <field name="name">RL: Strategy Bandit</field>
+        <field name="algorithm">rl_bandit</field>
+        <field name="sequence">40</field>
+    </record>
+    <record id="forecast_model_rl_policy_gradient" model="demand.forecast.model">
+        <field name="name">RL: Policy Gradient</field>
+        <field name="algorithm">rl_policy_gradient</field>
+        <field name="sequence">50</field>
+    </record>
+    <record id="forecast_model_rl_q_learning" model="demand.forecast.model">
+        <field name="name">RL: Q-Learning Stock Policy</field>
+        <field name="algorithm">rl_q_learning</field>
+        <field name="sequence">60</field>
+    </record>
+</odoo>

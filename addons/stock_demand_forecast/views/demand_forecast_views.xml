@@ -1,0 +1,277 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_demand_forecast_list" model="ir.ui.view">
+        <field name="name">demand.forecast.list</field>
+        <field name="model">demand.forecast</field>
+        <field name="arch" type="xml">
+            <list>
+                <header>
+                    <button name="%(stock_demand_forecast.action_demand_forecast_train)d" type="action" string="Train Models" display="always" class="btn-secondary"/>
+                    <button name="action_train" type="object" string="Retrain"/>
+                </header>
+                <field name="validation_count" column_invisible="True"/>
+                <field name="product_id"/>
+                <field name="warehouse_id" groups="stock.group_stock_multi_warehouses"/>
+                <field name="model_id" string="Model" width="130px"/>
+                <field name="grain"/>
+                <field name="state" width="145px" widget="badge" decoration-success="state == 'good'" decoration-warning="state in ('weak', 'outdated')" decoration-info="state == 'average'" decoration-muted="state == 'draft'"/>
+                <field name="accuracy" widget="percentage" invisible="not validation_count"/>
+                <field name="gain" width="130px" widget="percentage" optional="show" invisible="not validation_count"/>
+                <field name="bias" widget="percentage" optional="show" invisible="not validation_count"/>
+                <field name="mae" optional="show" invisible="not validation_count"/>
+                <field name="rmse" optional="hide" invisible="not validation_count"/>
+                <field name="period_count" optional="hide"/>
+                <field name="orderpoint_count" string="Used By" optional="show"/>
+                <field name="trained_on" optional="show"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_demand_forecast_form" model="ir.ui.view">
+        <field name="name">demand.forecast.form</field>
+        <field name="model">demand.forecast</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_train" type="object" string="Train" class="btn-primary" invisible="trained_on" data-hotkey="q"/>
+                    <button name="action_train" type="object" string="Train Again" class="btn-secondary" invisible="not trained_on" data-hotkey="q"/>
+                    <field name="state" widget="badge" decoration-success="state == 'good'" decoration-warning="state in ('weak', 'outdated')" decoration-info="state == 'average'" decoration-muted="state == 'draft'"/>
+                </header>
+                <div class="alert alert-info mb-0" role="alert" invisible="state != 'outdated'">
+                    The settings of the forecasting model changed since this training. It is trained again with the next scheduled computation of a product using it, or when you click Train Again.
+                </div>
+                <div class="alert alert-info mb-0" role="alert" invisible="state != 'weak'">
+                    On the latest sales, this model did worse than the average, or was far off on the total quantity. The Sales History method may suit this product better.
+                </div>
+                <div class="alert alert-warning mb-0" role="alert" invisible="not is_fallback">
+                    There are not enough complete periods of sales to train this model yet: the average of the sales is used instead.
+                </div>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_orderpoints" type="object" class="oe_stat_button" icon="cached" invisible="not orderpoint_count">
+                            <field name="orderpoint_count" string="Reordering Rules" widget="statinfo"/>
+                        </button>
+                    </div>
+                    <div class="oe_title">
+                        <h1><field name="product_id" placeholder="Product" readonly="trained_on"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="model_id" options="{'no_create': True}" readonly="trained_on"/>
+                            <field name="grain" readonly="trained_on"/>
+                            <field name="warehouse_id" options="{'no_create': True}" readonly="trained_on" groups="stock.group_stock_multi_warehouses"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                        <group invisible="not trained_on">
+                            <field name="trained_on"/>
+                            <field name="last_origin"/>
+                            <field name="period_count"/>
+                            <field name="settings"/>
+                            <field name="learnt" invisible="not learnt"/>
+                        </group>
+                        <group string="Metrics" invisible="not validation_count">
+                            <field name="accuracy" widget="percentage"/>
+                            <field name="gain" widget="percentage"/>
+                            <field name="bias" widget="percentage"/>
+                        </group>
+                        <group string="Errors per Period" invisible="not validation_count">
+                            <field name="mae"/>
+                            <field name="rmse"/>
+                            <field name="validation_count"/>
+                        </group>
+                    </group>
+                    <notebook invisible="not trained_on">
+                        <page string="Chart" name="chart">
+                            <field name="chart_data" widget="demand_forecast_chart" nolabel="1"/>
+                        </page>
+                        <page string="Explanation" name="explanation">
+                            <field name="explanation" nolabel="1"/>
+                        </page>
+                        <page string="Periods" name="periods">
+                            <field name="line_ids" readonly="1">
+                                <list limit="40">
+                                    <field name="date"/>
+                                    <field name="period_type" widget="badge" decoration-info="period_type == 'forecast'" decoration-success="period_type == 'validation'" decoration-muted="period_type == 'history'"/>
+                                    <field name="actual_qty" invisible="period_type == 'forecast'"/>
+                                    <field name="forecast_qty"/>
+                                    <field name="lower_qty" invisible="period_type != 'forecast'"/>
+                                    <field name="upper_qty" invisible="period_type != 'forecast'"/>
+                                    <field name="explanation"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Training History" name="trainings">
+                            <field name="training_ids" readonly="1"/>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_demand_forecast_search" model="ir.ui.view">
+        <field name="name">demand.forecast.search</field>
+        <field name="model">demand.forecast</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="product_id"/>
+                <field name="model_id"/>
+                <field name="warehouse_id" groups="stock.group_stock_multi_warehouses"/>
+                <filter string="Good" name="good" domain="[('state', '=', 'good')]"/>
+                <filter string="Weak" name="weak" domain="[('state', '=', 'weak')]"/>
+                <filter string="Not Enough Sales" name="average" domain="[('state', '=', 'average')]"/>
+                <filter string="To Retrain" name="outdated" domain="[('state', '=', 'outdated')]"/>
+                <separator/>
+                <filter string="Used by a Rule" name="used" domain="[('orderpoint_ids', '!=', False)]"/>
+                <group>
+                    <filter string="Result" name="group_by_state" context="{'group_by': 'state'}"/>
+                    <filter string="Product" name="group_by_product" context="{'group_by': 'product_id'}"/>
+                    <filter string="Model" name="group_by_model" context="{'group_by': 'model_id'}"/>
+                    <filter string="Period" name="group_by_grain" context="{'group_by': 'grain'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_demand_forecast" model="ir.actions.act_window">
+        <field name="name">Trained Models</field>
+        <field name="res_model">demand.forecast</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No model trained yet</p>
+            <p>
+                Choose the Demand Forecast method for a product, then click Train. You can also
+                train models here to compare them before using one.
+            </p>
+        </field>
+    </record>
+
+
+    <record id="view_demand_forecast_line_pivot" model="ir.ui.view">
+        <field name="name">demand.forecast.line.pivot</field>
+        <field name="model">demand.forecast.line</field>
+        <field name="arch" type="xml">
+            <pivot sample="1">
+                <field name="product_id" type="row"/>
+                <field name="model_id" type="row"/>
+                <field name="date" interval="month" type="col"/>
+                <field name="actual_qty" type="measure"/>
+                <field name="forecast_qty" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="view_demand_forecast_line_search" model="ir.ui.view">
+        <field name="name">demand.forecast.line.search</field>
+        <field name="model">demand.forecast.line</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="product_id"/>
+                <field name="model_id"/>
+                <filter string="Past" name="past" domain="[('period_type', '!=', 'forecast')]"/>
+                <filter string="Upcoming" name="upcoming" domain="[('period_type', '=', 'forecast')]"/>
+                <separator/>
+                <filter string="Daily" name="daily" domain="[('grain', '=', 'day')]"/>
+                <filter string="Weekly" name="weekly" domain="[('grain', '=', 'week')]"/>
+                <filter string="Monthly" name="monthly" domain="[('grain', '=', 'month')]"/>
+                <separator/>
+                <filter name="date" date="date"/>
+                <group>
+                    <filter string="Product" name="group_by_product" context="{'group_by': 'product_id'}"/>
+                    <filter string="Model" name="group_by_model" context="{'group_by': 'model_id'}"/>
+                    <filter string="Type" name="group_by_type" context="{'group_by': 'period_type'}"/>
+                    <filter string="Period" name="group_by_date" context="{'group_by': 'date'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="view_demand_forecast_line_list" model="ir.ui.view">
+        <field name="name">demand.forecast.line.list</field>
+        <field name="model">demand.forecast.line</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="product_id"/>
+                <field name="model_id"/>
+                <field name="grain"/>
+                <field name="date"/>
+                <field name="period_type" widget="badge" decoration-info="period_type == 'forecast'" decoration-success="period_type == 'validation'" decoration-muted="period_type == 'history'"/>
+                <field name="actual_qty" invisible="period_type == 'forecast'"/>
+                <field name="forecast_qty"/>
+                <field name="lower_qty" optional="hide" invisible="period_type != 'forecast'"/>
+                <field name="upper_qty" optional="hide" invisible="period_type != 'forecast'"/>
+                <field name="explanation" optional="show"/>
+            </list>
+        </field>
+    </record>
+
+    <!-- The same sales are learnt once per period length and per model: they are kept apart so
+         that they are not added up. -->
+    <record id="action_demand_forecast_line" model="ir.actions.act_window">
+        <field name="name">Figures per Period</field>
+        <field name="res_model">demand.forecast.line</field>
+        <field name="view_mode">pivot,list</field>
+        <field name="context">{'search_default_monthly': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No forecast to analyze yet</p>
+        </field>
+    </record>
+
+    <record id="view_demand_forecast_training_list" model="ir.ui.view">
+        <field name="name">demand.forecast.training.list</field>
+        <field name="model">demand.forecast.training</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0">
+                <field name="validation_count" column_invisible="True"/>
+                <field name="create_date" string="Trained On"/>
+                <field name="product_id"/>
+                <field name="model_id" string="Model" width="130px"/>
+                <field name="grain"/>
+                <field name="settings" optional="show"/>
+                <field name="origin" optional="show"/>
+                <field name="state" width="145px" widget="badge" decoration-success="state == 'good'" decoration-warning="state == 'weak'" decoration-info="state == 'average'"/>
+                <field name="accuracy" widget="percentage" invisible="not validation_count"/>
+                <field name="gain" width="130px" widget="percentage" optional="show" invisible="not validation_count"/>
+                <field name="bias" widget="percentage" optional="show" invisible="not validation_count"/>
+                <field name="mae" optional="show" invisible="not validation_count"/>
+                <field name="rmse" optional="hide" invisible="not validation_count"/>
+                <field name="period_count" optional="hide"/>
+                <field name="duration" optional="hide"/>
+                <field name="create_uid" string="Trained By" widget="many2one_avatar_user" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+
+    <record id="view_demand_forecast_training_search" model="ir.ui.view">
+        <field name="name">demand.forecast.training.search</field>
+        <field name="model">demand.forecast.training</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="product_id"/>
+                <field name="model_id"/>
+                <filter name="create_date" string="Trained On" date="create_date"/>
+                <group>
+                    <filter string="Product" name="group_by_product" context="{'group_by': 'product_id'}"/>
+                    <filter string="Model" name="group_by_model" context="{'group_by': 'model_id'}"/>
+                    <filter string="Period" name="group_by_grain" context="{'group_by': 'grain'}"/>
+                    <filter string="Result" name="group_by_state" context="{'group_by': 'state'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_demand_forecast_training" model="ir.actions.act_window">
+        <field name="name">Training History</field>
+        <field name="res_model">demand.forecast.training</field>
+        <field name="view_mode">list</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No training yet</p>
+            <p>Every training is kept here with its metrics and the settings it was made with.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_demand_forecast" action="action_demand_forecast" parent="menu_demand_planning_models" sequence="10"/>
+    <menuitem id="menu_demand_forecast_training" action="action_demand_forecast_training" parent="menu_demand_planning_models" sequence="30"/>
+</odoo>

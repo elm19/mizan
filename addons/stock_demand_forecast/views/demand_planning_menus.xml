@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_demand_planning_root" name="Demand Planning" sequence="141"
+        groups="stock.group_stock_manager" web_icon="stock_demand_forecast,static/description/icon.png"/>
+    <menuitem id="menu_demand_planning_models" name="Models" parent="menu_demand_planning_root" sequence="20"/>
+    <menuitem id="menu_demand_planning_config" name="Configuration" parent="menu_demand_planning_root" sequence="100"/>
+    <menuitem id="menu_demand_planning_settings" name="Settings" parent="menu_demand_planning_config" sequence="0"
+        action="stock.action_stock_config_settings" groups="base.group_system"/>
+</odoo>

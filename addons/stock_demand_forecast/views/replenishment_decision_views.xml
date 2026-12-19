@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_replenishment_decision_list" model="ir.ui.view">
+        <field name="name">replenishment.decision.list</field>
+        <field name="model">replenishment.decision</field>
+        <field name="arch" type="xml">
+            <list create="0" delete="0" edit="0" decoration-danger="state == 'failed'">
+                <field name="date"/>
+                <field name="product_id" width="240px"/>
+                <field name="warehouse_id" optional="hide"/>
+                <field name="algorithm"/>
+                <field name="agent_id" optional="hide"/>
+                <field name="stock"/>
+                <field name="on_order"/>
+                <field name="expected_demand"/>
+                <field name="lead_days" optional="hide"/>
+                <field name="agent_qty"/>
+                <field name="source" widget="badge" decoration-info="source == 'agent'" decoration-warning="source == 'min_max'"/>
+                <field name="quantity" decoration-bf="quantity &gt; 0"/>
+                <field name="uom_id" groups="uom.group_uom" optional="hide"/>
+                <field name="currency_id" column_invisible="True"/>
+                <field name="amount" sum="Total"/>
+                <field name="state" widget="badge" decoration-success="state == 'ordered'" decoration-muted="state == 'nothing'" decoration-danger="state == 'failed'"/>
+                <field name="purchase_order_id"/>
+                <field name="purchase_state" widget="badge" decoration-success="purchase_state == 'purchase'" decoration-info="purchase_state in ('draft', 'sent')" decoration-warning="purchase_state == 'to approve'"/>
+                <field name="message" optional="hide"/>
+                <field name="decided_on" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_replenishment_decision_form" model="ir.ui.view">
+        <field name="name">replenishment.decision.form</field>
+        <field name="model">replenishment.decision</field>
+        <field name="arch" type="xml">
+            <form create="0" delete="0" edit="0">
+                <header>
+                    <button name="action_view_purchase" type="object" string="Open the Order" class="btn-primary" invisible="not purchase_order_id" groups="purchase.group_purchase_user"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <div class="alert alert-warning mb-0" role="alert" invisible="not message">
+                    <field name="message"/>
+                </div>
+                <sheet>
+                    <div class="oe_title mw-100">
+                        <h1><field name="product_id"/></h1>
+                        <h3><field name="date"/></h3>
+                    </div>
+                    <group>
+                        <group string="What the Agent Saw">
+                            <field name="stock"/>
+                            <field name="on_order"/>
+                            <field name="expected_demand"/>
+                            <field name="lead_days"/>
+                            <field name="situation_text"/>
+                        </group>
+                        <group string="What Was Decided">
+                            <field name="agent_id"/>
+                            <field name="algorithm" invisible="agent_id"/>
+                            <field name="agent_trained_on"/>
+                            <field name="agent_qty"/>
+                            <field name="source"/>
+                            <field name="quantity"/>
+                            <field name="currency_id" invisible="1"/>
+                            <field name="amount" invisible="not amount"/>
+                            <field name="purchase_order_id" invisible="not purchase_order_id"/>
+                            <field name="purchase_state" invisible="not purchase_order_id"/>
+                            <field name="decided_on"/>
+                            <field name="orderpoint_id"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_replenishment_decision_search" model="ir.ui.view">
+        <field name="name">replenishment.decision.search</field>
+        <field name="model">replenishment.decision</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="product_id"/>
+                <field name="purchase_order_id"/>
+                <filter string="Ordered" name="ordered" domain="[('state', '=', 'ordered')]"/>
+                <filter string="Failed" name="failed" domain="[('state', '=', 'failed')]"/>
+                <filter string="Decided by the Min-Max" name="min_max" domain="[('source', '=', 'min_max')]"/>
+                <separator/>
+                <filter string="To Confirm" name="to_confirm" domain="[('purchase_order_id.state', 'in', ('draft', 'sent', 'to approve'))]"/>
+                <separator/>
+                <filter string="Date" name="date" date="date"/>
+                <group>
+                    <filter string="Day" name="group_by_date" context="{'group_by': 'date:day'}"/>
+                    <filter string="Product" name="group_by_product" context="{'group_by': 'product_id'}"/>
+                    <filter string="Algorithm" name="group_by_algorithm" context="{'group_by': 'algorithm'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_replenishment_decision" model="ir.actions.act_window">
+        <field name="name">Decisions of the Agents</field>
+        <field name="res_model">replenishment.decision</field>
+        <field name="path">replenishment-decisions</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No decision yet</p>
+            <p>Choose the Reinforcement Learning method for a product. Each day, its agent decides how much to order, and creates the request for quotation.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_replenishment_decision" action="action_replenishment_decision" parent="menu_demand_purchasing" sequence="40"/>
+</odoo>

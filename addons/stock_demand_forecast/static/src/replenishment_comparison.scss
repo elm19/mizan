@@ -1,0 +1,20 @@
+.o_replenishment_comparison {
+    .o_comparison_method {
+        max-width: 80ch;
+    }
+
+    .o_comparison_table td,
+    .o_comparison_products td {
+        font-variant-numeric: tabular-nums;
+    }
+
+    .o_comparison_products {
+        .o_comparison_better {
+            background-color: rgba(#257de0, 0.18);
+        }
+
+        .o_comparison_worse {
+            background-color: rgba(#ec4647, 0.18);
+        }
+    }
+}

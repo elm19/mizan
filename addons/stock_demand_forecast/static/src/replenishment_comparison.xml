@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="stock_demand_forecast.PolicyChart">
+        <div class="position-relative w-100" t-attf-style="height: {{ this.height }}px">
+            <canvas t-ref="this.chart.ref"/>
+        </div>
+    </t>
+
+    <div t-name="stock_demand_forecast.ReplenishmentComparison" class="o_action o_demand_dashboard o_replenishment_comparison">
+        <Layout display="{ controlPanel: {} }">
+            <t t-set-slot="control-panel-buttons">
+                <button t-if="this.data.rows.length" class="btn btn-secondary" t-on-click="() => this.openFigures()">All Figures</button>
+            </t>
+            <div t-if="!this.data.rows.length" class="o_view_nocontent">
+                <div class="o_nocontent_help">
+                    <p class="o_view_nocontent_smiling_face">No evaluation yet</p>
+                    <p>Select trained agents in Purchasing &gt; Replenishment Agents, then click Evaluate.</p>
+                </div>
+            </div>
+            <div t-else="" class="container-fluid overflow-auto py-3">
+                <div class="d-flex flex-wrap align-items-end gap-3 mb-3">
+                    <div class="o_demand_product">
+                        <div class="text-muted small">Product</div>
+                        <RecordSelector resModel="'product.product'" resId="this.data.product_id" update="(productId) => this.load({ productId })"
+                            domain="[['id', 'in', this.productIds]]" fieldString="'Product'" placeholder="this.title"/>
+                    </div>
+                    <button t-if="this.data.product_id" class="btn btn-secondary" t-on-click="() => this.load({ productId: false })">All Products</button>
+                    <div>
+                        <div class="text-muted small">Delays of the vendors</div>
+                        <div class="btn-group" role="group">
+                            <button t-foreach="this.data.scenarios" t-as="scenario" t-key="scenario.id" class="btn btn-secondary"
+                                t-att-class="{ active: scenario.id === this.data.scenario }"
+                                t-on-click="() => this.load({ scenario: scenario.id })" t-out="scenario.label"/>
+                        </div>
+                    </div>
+                </div>
+
+                <h2 class="mb-1" t-out="this.title"/>
+                <p class="text-muted o_comparison_method">
+                    Every policy faced the same demand, from <t t-out="this.formatDate(this.data.date_from)"/> to <t t-out="this.formatDate(this.data.date_to)"/>,
+                    months that none of them had seen, with the same <t t-out="this.data.runs"/> draws of vendor delays.
+                    Each learnt policy was trained <t t-out="this.data.seeds"/> times.
+                </p>
+
+                <div class="row g-3 mb-3">
+                    <div t-foreach="this.agents" t-as="agent" t-key="agent.policy" class="col-12 col-md-4">
+                        <div class="border rounded p-3 bg-view h-100">
+                            <div class="text-muted"><t t-out="agent.label"/>: cost against the Min-Max</div>
+                            <div class="fs-1 fw-bold" t-out="this.signed(agent.gap_rate, this.formatRate)"/>
+                            <span class="badge rounded-pill" t-att-class="this.badgeClass(agent.verdict)">
+                                <span class="me-1" t-out="this.verdictSign(agent.verdict)"/><t t-out="agent.verdict_label"/>
+                            </span>
+                            <div class="mt-1">
+                                <t t-out="this.signed(agent.gap, this.formatMoney)"/> per day, give or take <t t-out="this.formatMoney(agent.gap_interval)"/>
+                            </div>
+                            <t t-if="!this.data.product_id and this.data.by_product.length > 1">
+                                <t t-set="detail" t-value="this.getDetail(agent.policy)"/>
+                                <div class="mt-2">
+                                    Cheaper for <t t-out="detail.better"/> products, dearer for <t t-out="detail.worse"/>, no clear difference for <t t-out="detail.equal"/>
+                                </div>
+                                <div class="text-muted">
+                                    Without <t t-out="detail.largest"/>, the largest gap: <t t-out="this.signed(detail.rateWithout, this.formatRate)"/>
+                                </div>
+                            </t>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="border rounded p-3 bg-view mb-3">
+                    <h3 class="mb-0">What each policy costs per day</h3>
+                    <p class="text-muted mb-2">Storage, stockouts and orders together: the shorter, the better.</p>
+                    <PolicyChart t-key="this.state.version" labels="this.drawnLabels" series="this.costSeries" format="this.formatMoney"/>
+                    <p t-if="this.farText" class="text-muted mb-0 mt-2">Too expensive to be drawn at this scale: <t t-out="this.farText"/></p>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-12 col-xl-6">
+                        <div class="border rounded p-3 bg-view h-100">
+                            <h3 class="mb-0">Demand not served</h3>
+                            <p class="text-muted mb-2">Share of the units asked for that were not in stock.</p>
+                            <PolicyChart t-key="this.state.version" labels="this.labels" series="this.missedSeries" format="this.formatRate"/>
+                        </div>
+                    </div>
+                    <div class="col-12 col-xl-6">
+                        <div class="border rounded p-3 bg-view h-100">
+                            <h3 class="mb-0">Money in the stock</h3>
+                            <p class="text-muted mb-2">Average value of what is on the shelves.</p>
+                            <PolicyChart t-key="this.state.version" labels="this.labels" series="this.stockSeries" format="this.formatWholeMoney"/>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="border rounded p-3 bg-view mb-3">
+                    <h3>The figures</h3>
+                    <div class="table-responsive">
+                        <table class="table table-sm mb-0 o_comparison_table">
+                            <thead>
+                                <tr>
+                                    <th>Policy</th>
+                                    <th t-if="this.data.product_id">Levels</th>
+                                    <th class="text-end">Cost per day</th>
+                                    <th class="text-end">Storage</th>
+                                    <th class="text-end">Stockouts</th>
+                                    <th class="text-end">Orders</th>
+                                    <th class="text-end">Demand served</th>
+                                    <th class="text-end" t-out="this.data.product_id ? 'Average stock (' + this.data.uom + ')' : 'Value of the stock'"/>
+                                    <th class="text-end">Orders placed</th>
+                                    <th class="text-end" title="Standard deviation of the cost between the draws of the delays">Spread: delays</th>
+                                    <th class="text-end" title="Standard deviation of the cost between the trainings">Spread: trainings</th>
+                                    <th class="text-end" title="Days when the agent would order nothing even with an empty stock">Blind days</th>
+                                    <th>Against the Min-Max</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr t-foreach="this.data.rows" t-as="row" t-key="row.policy">
+                                    <td class="text-nowrap" t-out="row.label"/>
+                                    <td t-if="this.data.product_id" class="text-nowrap" t-out="row.levels"/>
+                                    <td class="text-end fw-bold" t-out="this.formatMoney(row.cost)"/>
+                                    <td class="text-end" t-out="this.formatMoney(row.holding)"/>
+                                    <td class="text-end" t-out="this.formatMoney(row.stockout)"/>
+                                    <td class="text-end" t-out="this.formatMoney(row.ordering)"/>
+                                    <td class="text-end" t-out="this.formatRate(row.served)"/>
+                                    <td class="text-end" t-out="this.data.product_id ? this.formatQuantity(row.stock) : this.formatWholeMoney(row.stock_value)"/>
+                                    <td class="text-end" t-out="this.formatQuantity(row.orders)"/>
+                                    <td class="text-end" t-out="this.formatMoney(row.run_deviation)"/>
+                                    <td class="text-end" t-out="row.seed_count > 1 ? this.formatMoney(row.seed_deviation) : ''"/>
+                                    <td class="text-end" t-out="row.blind ? this.formatRate(row.blind) : ''"/>
+                                    <td class="text-nowrap">
+                                        <span class="badge rounded-pill" t-att-class="this.badgeClass(row.verdict)">
+                                            <span class="me-1" t-out="this.verdictSign(row.verdict)"/><t t-out="row.verdict_label"/>
+                                        </span>
+                                        <t t-if="row.wins !== false and row.seed_count > 1"> <span class="text-muted small"><t t-out="row.wins"/> of <t t-out="row.seed_count"/> trainings</span></t>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="border rounded p-3 bg-view">
+                    <h3 class="mb-0">Product by product</h3>
+                    <p class="text-muted mb-2">Cost against the tuned Min-Max of the product. ↓ and ↑ mark the gaps that luck does not explain, ≈ the others. Click a product to see its figures.</p>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover mb-0 o_comparison_products">
+                            <thead>
+                                <tr>
+                                    <th>Product</th>
+                                    <th t-foreach="this.compared" t-as="policy" t-key="policy.policy" class="text-center" t-out="policy.label"/>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr t-foreach="this.data.by_product" t-as="product" t-key="product.id" class="cursor-pointer"
+                                    t-att-class="{ 'table-active': product.id === this.data.product_id }"
+                                    t-on-click="() => this.load({ productId: product.id })">
+                                    <td t-out="product.name"/>
+                                    <td t-foreach="this.compared" t-as="policy" t-key="policy.policy" class="text-center"
+                                        t-attf-class="o_comparison_{{ product.policies[policy.policy]?.verdict }}">
+                                        <t t-if="product.policies[policy.policy]">
+                                            <span class="me-1" t-out="this.verdictSign(product.policies[policy.policy].verdict)"/>
+                                            <t t-out="this.signed(product.policies[policy.policy].gap_rate, this.formatRate)"/>
+                                        </t>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </Layout>
+    </div>
+</templates>

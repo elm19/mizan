@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_warehouse_orderpoint_tree_editable" model="ir.ui.view">
+        <field name="name">stock.warehouse.orderpoint.list.planning</field>
+        <field name="model">stock.warehouse.orderpoint</field>
+        <field name="inherit_id" ref="stock.view_warehouse_orderpoint_tree_editable"/>
+        <field name="arch" type="xml">
+            <xpath expr="//list/*[1]" position="before">
+                <header>
+                    <button name="action_train_planning" type="object" string="Train" class="btn-secondary" display="always" title="Train the models of the selected products, or of all of them, then compute the quantities"/>
+                    <button name="action_compute_planning" type="object" string="Compute" class="btn-secondary" display="always" title="Compute the quantities of the selected products, or of all of them, with the models as they are"/>
+                </header>
+            </xpath>
+            <field name="product_min_qty" position="before">
+                <field name="planning_mode" optional="show" width="125"/>
+                <field name="planning_frequency" string="Frequency" optional="show" width="80" invisible="planning_mode not in ('history', 'forecast')"/>
+                <field name="planning_model_id" optional="hide" options="{'no_create': True}" invisible="planning_mode != 'forecast'" required="planning_mode == 'forecast'"/>
+                <field name="planning_agent_id" optional="hide" options="{'no_create': True}" invisible="planning_mode != 'agent'"/>
+                <field name="planning_policy" optional="hide" invisible="planning_mode not in ('history', 'forecast')"/>
+                <field name="planning_status" optional="show" width="105" widget="badge" decoration-success="planning_status == 'ready'" decoration-warning="planning_status in ('to_train', 'to_compute')" decoration-danger="planning_status == 'failed'" invisible="not planning_status"/>
+                <button name="action_train_planning" type="object" string="Train" icon="school" invisible="planning_status != 'to_train'"/>
+                <button name="action_compute_planning" type="object" string="Compute" icon="calculate" invisible="planning_status not in ('to_compute', 'failed')"/>
+                <button name="action_open_planning" type="object" icon="settings" title="Replenishment Planning" invisible="not id"/>
+            </field>
+            <field name="product_min_qty" position="attributes">
+                <attribute name="readonly">planning_mode != 'manual'</attribute>
+                <attribute name="invisible">planning_mode == 'agent' or (planning_mode != 'manual' and planning_policy == 'fresh')</attribute>
+            </field>
+            <field name="product_max_qty" position="attributes">
+                <attribute name="readonly">planning_mode != 'manual'</attribute>
+                <attribute name="invisible">planning_mode == 'agent' or (planning_mode != 'manual' and planning_policy == 'fresh')</attribute>
+            </field>
+        </field>
+    </record>
+
+    <record id="view_warehouse_orderpoint_form" model="ir.ui.view">
+        <field name="name">stock.warehouse.orderpoint.form.planning</field>
+        <field name="model">stock.warehouse.orderpoint</field>
+        <field name="inherit_id" ref="stock.view_warehouse_orderpoint_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet" position="before">
+                <header invisible="not id or planning_mode != 'agent'">
+                    <button name="action_decide" type="object" string="Decide and Order" class="btn-primary"
+                        title="What the daily job does, now. A product is ordered once a day at most."/>
+                    <button name="action_view_decisions" type="object" string="Decisions"/>
+                </header>
+                <header invisible="not id or planning_mode not in ('history', 'forecast')">
+                    <button name="action_train_planning" type="object" string="Train" class="btn-primary"
+                        invisible="planning_mode != 'forecast'" data-hotkey="q"
+                        title="Train the models on the latest sales, then compute the quantities"/>
+                    <button name="action_compute_planning" type="object" string="Compute"
+                        invisible="planning_status == 'to_train'" data-hotkey="w"
+                        title="Compute the quantities with the models as they are"/>
+                    <field name="planning_status" widget="badge" decoration-success="planning_status == 'ready'" decoration-warning="planning_status in ('to_train', 'to_compute')" decoration-danger="planning_status == 'failed'"/>
+                </header>
+                <div class="alert alert-info mb-0" role="alert" invisible="planning_status != 'to_train'">
+                    This model was never trained on this product with these settings. Nothing runs until you click Train: the quantities below are the previous ones.
+                </div>
+                <div class="alert alert-warning mb-0" role="alert" invisible="not planning_warning">
+                    <field name="planning_warning"/>
+                </div>
+            </xpath>
+            <xpath expr="//sheet/*[1]" position="before">
+                <div class="oe_button_box" name="button_box">
+                    <button name="action_product_forecast_report" type="object" class="oe_stat_button" icon="area_chart" invisible="not id">
+                        <div class="o_stat_info">
+                            <span class="o_stat_value"><field name="qty_forecast"/></span>
+                            <span class="o_stat_text">Forecasted Stock</span>
+                        </div>
+                    </button>
+                    <button name="action_view_demand_forecasts" type="object" class="oe_stat_button" icon="trending_up"
+                        invisible="planning_mode != 'forecast' or not demand_forecast_count">
+                        <field name="demand_forecast_count" string="Demand Forecasts" widget="statinfo"/>
+                    </button>
+                </div>
+            </xpath>
+            <field name="product_min_qty" position="attributes">
+                <attribute name="readonly">planning_mode != 'manual'</attribute>
+                <attribute name="invisible">planning_mode == 'agent' or (planning_mode != 'manual' and planning_policy == 'fresh')</attribute>
+            </field>
+            <field name="product_max_qty" position="attributes">
+                <attribute name="readonly">planning_mode != 'manual'</attribute>
+                <attribute name="invisible">planning_mode == 'agent' or (planning_mode != 'manual' and planning_policy == 'fresh')</attribute>
+            </field>
+            <xpath expr="//label[@for='product_min_qty']" position="attributes">
+                <attribute name="invisible">planning_mode == 'agent' or (planning_mode != 'manual' and planning_policy == 'fresh')</attribute>
+            </xpath>
+            <xpath expr="//field[@name='product_min_qty']/.." position="attributes">
+                <attribute name="invisible">planning_mode == 'agent' or (planning_mode != 'manual' and planning_policy == 'fresh')</attribute>
+            </xpath>
+            <xpath expr="//label[@for='product_max_qty']" position="attributes">
+                <attribute name="invisible">planning_mode == 'agent' or (planning_mode != 'manual' and planning_policy == 'fresh')</attribute>
+            </xpath>
+            <xpath expr="//field[@name='product_max_qty']/.." position="attributes">
+                <attribute name="invisible">planning_mode == 'agent' or (planning_mode != 'manual' and planning_policy == 'fresh')</attribute>
+            </xpath>
+            <xpath expr="//sheet/group" position="after">
+                <group>
+                    <group string="Replenishment Planning" name="planning">
+                        <field name="planning_mode" widget="radio"/>
+                        <field name="planning_agent_id" options="{'no_create': True}" invisible="planning_mode != 'agent'" required="planning_mode == 'agent'"/>
+                        <field name="planning_decision_id" invisible="planning_mode != 'agent' or not planning_decision_id"/>
+                        <field name="planning_model_id" options="{'no_create': True}"
+                            invisible="planning_mode != 'forecast'" required="planning_mode == 'forecast'"/>
+                        <label for="planning_history_months" invisible="planning_mode != 'history'"/>
+                        <div class="o_row" invisible="planning_mode != 'history'">
+                            <field name="planning_history_months" class="oe_inline"/> months of sales
+                        </div>
+                        <field name="planning_frequency" invisible="planning_mode not in ('history', 'forecast')"/>
+                        <label for="planning_frequency_days" invisible="planning_mode not in ('history', 'forecast') or planning_frequency != 'custom'"/>
+                        <div class="o_row" invisible="planning_mode not in ('history', 'forecast') or planning_frequency != 'custom'">
+                            <field name="planning_frequency_days" class="oe_inline"/> days
+                        </div>
+                        <field name="planning_policy" widget="radio" invisible="planning_mode not in ('history', 'forecast')"/>
+                        <label for="planning_shelf_life_days" invisible="planning_mode not in ('history', 'forecast')"/>
+                        <div class="o_row" invisible="planning_mode not in ('history', 'forecast')">
+                            <field name="planning_shelf_life_days" class="oe_inline"/> days<span class="text-muted ms-2" invisible="planning_shelf_life_days">(0: does not expire)</span>
+                        </div>
+                        <field name="planning_service_level" widget="percentage" invisible="planning_mode not in ('history', 'forecast')"/>
+                        <field name="trigger" string="Orders" invisible="planning_mode == 'agent'"/>
+                    </group>
+                    <group string="Computed Quantities" name="planning_levels" invisible="planning_mode not in ('history', 'forecast') or not planning_updated_on">
+                        <label for="lead_demand_qty" invisible="planning_policy == 'fresh'"/>
+                        <div invisible="planning_policy == 'fresh'">
+                            <field name="lead_demand_qty" class="oe_inline"/> over <field name="lead_days" class="oe_inline"/> days
+                        </div>
+                        <label for="planning_covers_from" string="Next Order for the Sales" invisible="not planning_covers_from"/>
+                        <div class="o_row" invisible="not planning_covers_from">
+                            <field name="planning_covers_from" class="oe_inline"/> to <field name="planning_covers_until" class="oe_inline"/>
+                        </div>
+                        <field name="safety_stock_qty" invisible="planning_policy == 'fresh' and not safety_stock_qty"/>
+                        <field name="cycle_demand_qty"/>
+                        <field name="qty_to_order_computed" string="To Order" invisible="planning_policy != 'fresh'"/>
+                        <field name="daily_demand" readonly="1"/>
+                    </group>
+                    <group string="Schedule" name="planning_schedule" invisible="planning_mode not in ('history', 'forecast')">
+                        <field name="planning_run_frequency"/>
+                        <field name="planning_next_run" invisible="not planning_next_run"/>
+                        <field name="planning_updated_on"/>
+                    </group>
+                </group>
+                <notebook invisible="planning_mode not in ('history', 'forecast') or not planning_updated_on">
+                    <page string="Demand" name="demand">
+                        <field name="planning_chart" widget="demand_forecast_chart" nolabel="1"/>
+                    </page>
+                    <page string="Explanation" name="explanation">
+                        <field name="planning_explanation" nolabel="1"/>
+                    </page>
+                    <page string="Components" name="components" invisible="not planning_component_ids">
+                        <button name="action_plan_components" type="object" class="btn-secondary mb-2"
+                            string="Create Missing Rules"
+                            title="Create a reordering rule for the components that have none, with the same planning as this product"/>
+                        <field name="planning_component_ids">
+                            <list create="0" delete="0" no_open="1">
+                                <field name="product_id"/>
+                                <field name="required_qty"/>
+                                <field name="qty_on_hand"/>
+                                <field name="qty_forecast"/>
+                                <field name="missing_qty" decoration-danger="missing_qty &gt; 0"/>
+                                <field name="uom_id" groups="uom.group_uom"/>
+                                <field name="component_orderpoint_id" column_invisible="True"/>
+                                <field name="component_planning_mode" string="Method"/>
+                                <button name="action_open_rule" type="object" string="Open Rule" icon="arrow_forward" invisible="not component_orderpoint_id"/>
+                                <button name="action_plan" type="object" string="Create Rule" icon="add" invisible="component_orderpoint_id"/>
+                                <button name="action_plan" type="object" string="Compute Min/Max" icon="cached"
+                                    confirm="The minimum and the maximum entered on the rule of this component will be replaced by computed ones."
+                                    invisible="component_planning_mode != 'manual'"/>
+                            </list>
+                        </field>
+                    </page>
+                </notebook>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="stock_reorder_report_search" model="ir.ui.view">
+        <field name="name">stock.warehouse.orderpoint.reorder.search.planning</field>
+        <field name="model">stock.warehouse.orderpoint</field>
+        <field name="inherit_id" ref="stock.stock_reorder_report_search"/>
+        <field name="arch" type="xml">
+            <filter name="filter_to_reorder" position="before">
+                <filter string="Based on Sales History" name="filter_planning_history" domain="[('planning_mode', '=', 'history')]"/>
+                <filter string="Based on Demand Forecast" name="filter_planning_forecast" domain="[('planning_mode', '=', 'forecast')]"/>
+                <filter string="Decided by an Agent" name="filter_planning_agent" domain="[('planning_mode', '=', 'agent')]"/>
+                <filter string="To Train or Compute" name="filter_planning_status" domain="[('planning_status', 'in', ('to_train', 'to_compute', 'failed'))]"/>
+                <separator/>
+            </filter>
+        </field>
+    </record>
+</odoo>

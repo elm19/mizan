@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="ir_cron_update_stock_levels" model="ir.cron">
+        <field name="name">Demand Planning: scheduled trainings and computations</field>
+        <field name="model_id" ref="stock.model_stock_warehouse_orderpoint"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_update_stock_levels()</field>
+        <field name="user_id" ref="base.user_root"/>
+        <!-- Every hour, it runs the products that are due, at the time chosen in the settings. -->
+        <field name="interval_number">1</field>
+        <field name="interval_type">hours</field>
+        <field name="nextcall" eval="(DateTime.now() + relativedelta(hours=1)).strftime('%Y-%m-%d %H:00:00')"/>
+    </record>
+</odoo>

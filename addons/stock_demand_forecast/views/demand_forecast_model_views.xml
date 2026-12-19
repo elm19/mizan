@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_demand_forecast_model_list" model="ir.ui.view">
+        <field name="name">demand.forecast.model.list</field>
+        <field name="model">demand.forecast.model</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="category" width="170px"/>
+                <field name="description" optional="show"/>
+                <field name="training_months" optional="hide"/>
+                <field name="retrain_frequency" optional="hide"/>
+                <field name="forecast_count"/>
+                <field name="good_count"/>
+                <field name="weak_count"/>
+                <field name="outdated_count" optional="show"/>
+                <field name="accuracy" widget="percentage"/>
+                <field name="gain" widget="percentage"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_demand_forecast_model_form" model="ir.ui.view">
+        <field name="name">demand.forecast.model.form</field>
+        <field name="model">demand.forecast.model</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_train_products" type="object" string="Train on Products" class="btn-primary" data-hotkey="q"/>
+                    <button name="action_retrain" type="object" string="Retrain All" invisible="not forecast_count"/>
+                </header>
+                <div class="alert alert-info mb-0" role="alert" invisible="not outdated_count">
+                    The settings changed since <field name="outdated_count" class="oe_inline"/> models were trained. They are trained again with the next scheduled computation. Click Retrain All to train them now.
+                </div>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_forecasts" type="object" class="oe_stat_button" icon="area_chart" invisible="not forecast_count">
+                            <field name="forecast_count" string="Trained Models" widget="statinfo"/>
+                        </button>
+                    </div>
+                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
+                    <div class="oe_title">
+                        <label for="name"/>
+                        <h1><field name="name" placeholder="e.g. Linear Regression"/></h1>
+                    </div>
+                    <field name="description" nolabel="1" class="fs-4 mb-3" placeholder="What this model is, in a few words..."/>
+                    <group>
+                        <group string="Training">
+                            <field name="active" invisible="1"/>
+                            <field name="algorithm"/>
+                            <field name="category"/>
+                            <label for="training_months"/>
+                            <div class="o_row">
+                                <field name="training_months" class="oe_inline"/> months of sales
+                            </div>
+                            <field name="retrain_frequency"/>
+                        </group>
+                        <group string="What to Learn" name="pattern_settings" invisible="not has_pattern_settings">
+                            <field name="use_trend"/>
+                            <field name="use_seasonality"/>
+                        </group>
+                        <group string="Results" invisible="not forecast_count">
+                            <field name="accuracy" widget="percentage"/>
+                            <field name="gain" widget="percentage"/>
+                        </group>
+                        <group string="Products" invisible="not forecast_count">
+                            <field name="good_count"/>
+                            <field name="weak_count"/>
+                            <field name="average_count"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Guide" name="guide">
+                            <group>
+                                <field name="how_it_works"/>
+                                <field name="when_to_use"/>
+                                <field name="limitations"/>
+                                <field name="reading_guide"/>
+                            </group>
+                        </page>
+                        <page string="Training History" name="trainings" invisible="not forecast_count">
+                            <field name="training_ids"/>
+                        </page>
+                        <page string="Notes" name="notes">
+                            <field name="note" placeholder="What this configuration is meant for..."/>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_demand_forecast_model_search" model="ir.ui.view">
+        <field name="name">demand.forecast.model.search</field>
+        <field name="model">demand.forecast.model</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="description"/>
+                <filter string="Reinforcement Learning" name="reinforcement" domain="[('category', '=', 'reinforcement')]"/>
+                <filter string="Statistics" name="statistics" domain="[('category', '=', 'statistics')]"/>
+                <separator/>
+                <filter string="Archived" name="inactive" domain="[('active', '=', False)]"/>
+                <group>
+                    <filter string="Family" name="group_by_category" context="{'group_by': 'category'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_demand_forecast_model" model="ir.actions.act_window">
+        <field name="name">Forecasting Models</field>
+        <field name="res_model">demand.forecast.model</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Create a forecasting model</p>
+            <p>It can then be chosen on the products replenished with the Demand Forecast method.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_demand_forecast_model" action="action_demand_forecast_model" parent="menu_demand_planning_config" sequence="10"/>
+</odoo>

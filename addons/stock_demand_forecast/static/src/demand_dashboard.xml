@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <div t-name="stock_demand_forecast.Dashboard" class="o_action o_demand_dashboard">
+        <Layout display="{ controlPanel: {} }">
+            <t t-set-slot="control-panel-buttons">
+                <button t-if="this.data.product_id" class="btn btn-secondary" t-on-click="() => this.trainModels()">Train Models</button>
+            </t>
+            <div t-if="!this.data.product_ids.length" class="o_view_nocontent">
+                <div class="o_nocontent_help">
+                    <p class="o_view_nocontent_smiling_face">Nothing to show yet</p>
+                    <p>Choose a replenishment method for a product, then click Train or Compute.</p>
+                </div>
+            </div>
+            <div t-else="" class="container-fluid overflow-auto py-3">
+                <div class="d-flex flex-wrap align-items-end gap-3 mb-3 o_demand_filters">
+                    <div class="o_demand_product">
+                        <div class="text-muted small">Product</div>
+                        <RecordSelector resModel="'product.product'" resId="this.data.product_id" update.bind="this.selectProduct"
+                            domain="[['id', 'in', this.data.product_ids]]" fieldString="'Product'"/>
+                    </div>
+                    <div t-if="this.data.grains.length > 1">
+                        <div class="text-muted small">Period</div>
+                        <div class="btn-group" role="group">
+                            <button t-foreach="this.data.grains" t-as="grain" t-key="grain.id" class="btn btn-secondary"
+                                t-att-class="{ active: grain.id === this.grain }" t-on-click="() => this.load({ grain: grain.id })" t-out="grain.label"/>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="text-muted small">History shown</div>
+                        <div class="btn-group" role="group">
+                            <button t-foreach="this.histories" t-as="option" t-key="option[0]" class="btn btn-secondary"
+                                t-att-class="{ active: option[0] === this.state.history }" t-on-click="() => this.selectHistory(option[0])" t-out="option[1]"/>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row g-3 mb-3 o_demand_tiles">
+                    <div t-if="this.data.forecast and this.data.forecast.validation_count" class="col-12 col-md-4">
+                        <div class="border rounded p-3 bg-view h-100">
+                            <div class="text-muted">Accuracy on sales it had not seen</div>
+                            <div class="fs-1 fw-bold" t-out="this.percentage(this.data.forecast.accuracy)"/>
+                            <div t-out="this.gainText"/>
+                            <div class="text-muted" t-out="this.biasText"/>
+                        </div>
+                    </div>
+                    <div t-if="this.next" class="col-12 col-md-4">
+                        <div class="border rounded p-3 bg-view h-100">
+                            <div class="text-muted" t-out="this.nextLabel"/>
+                            <div class="fs-1 fw-bold"><t t-out="this.formatQuantity(this.next.expected)"/> <span class="fs-4 fw-normal" t-out="this.data.uom"/></div>
+                            <div>Likely between <t t-out="this.formatQuantity(this.next.lower)"/> and <t t-out="this.formatQuantity(this.next.upper)"/></div>
+                        </div>
+                    </div>
+                    <div t-if="this.data.rule" class="col-12 col-md-4">
+                        <div class="border rounded p-3 bg-view h-100">
+                            <div class="text-muted">To order now</div>
+                            <div class="fs-1 fw-bold"><t t-out="this.formatQuantity(this.data.rule.to_order)"/> <span class="fs-4 fw-normal" t-out="this.data.uom"/></div>
+                            <div t-if="this.data.rule.is_fresh">Short shelf life: no minimum, the demand only</div>
+                            <div t-else="">Min <t t-out="this.formatQuantity(this.data.rule.min)"/> · Max <t t-out="this.formatQuantity(this.data.rule.max)"/></div>
+                            <a href="#" t-on-click.prevent="() => this.openRule()">Open planning</a>
+                        </div>
+                    </div>
+                </div>
+
+                <div t-if="this.data.chart" class="border rounded p-3 bg-view mb-3">
+                    <h3 class="mb-0">Sold and expected: <t t-out="this.data.product_name"/></h3>
+                    <p class="text-muted mb-2">
+                        <t t-if="this.data.forecast">In the Tested zone, the model predicted sales that were hidden from it: the closer the line is to the bars, the better.</t>
+                        <t t-else="">This product is not sold itself, or uses no model: the demand comes from its replenishment planning.</t>
+                    </p>
+                    <DemandChart t-key="this.state.version" data="this.data.chart" history="this.state.history"/>
+                </div>
+
+                <div class="row g-3">
+                    <div t-if="this.data.models.length" class="col-12 col-xl-6">
+                        <div class="border rounded p-3 bg-view mb-3">
+                            <h3>Which model predicts it best?</h3>
+                            <table class="table table-hover mb-0 o_demand_models">
+                                <thead><tr><th>Model</th><th class="w-25">Accuracy</th><th/><th>Result</th></tr></thead>
+                                <tbody>
+                                    <tr t-foreach="this.data.models" t-as="model" t-key="model.id" class="cursor-pointer"
+                                        t-att-class="{ 'table-active': model.id === this.data.forecast.id }"
+                                        t-on-click="() => this.load({ grain: this.grain, forecastId: model.id })">
+                                        <td t-att-title="model.description">
+                                            <t t-out="model.name"/> <span t-if="model.in_use" class="badge rounded-pill text-bg-primary">In use</span>
+                                            <div class="text-muted small" t-out="model.category"/>
+                                        </td>
+                                        <td class="align-middle"><div t-if="model.is_tested" class="o_demand_accuracy_bar"><div t-attf-style="width: {{ this.percentage(model.accuracy) }}"/></div></td>
+                                        <td class="align-middle text-end" t-out="model.is_tested ? this.percentage(model.accuracy) : ''"/>
+                                        <td class="align-middle"><span class="badge rounded-pill" t-att-class="this.badgeClass(model.state)" t-out="model.state_label"/></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                            <p class="text-muted small mb-0 mt-2">Click a model to see its predictions. Train Models adds others to the comparison.</p>
+                        </div>
+                        <div t-if="this.curve.length" class="border rounded p-3 bg-view mb-3">
+                            <h3>How it learnt</h3>
+                            <p class="text-muted mb-1">Error of the agent, or cost of its stock policy, as it was training: the curve goes down while it improves, then flattens.</p>
+                            <LearningCurve t-key="this.state.version" curve="this.curve"/>
+                        </div>
+                        <div t-if="this.data.forecast" class="border rounded p-3 bg-view">
+                            <h3>Next periods</h3>
+                            <table class="table table-sm mb-0">
+                                <thead><tr><th>From</th><th class="text-end">Expected</th><th class="text-end text-nowrap">Likely range</th><th>Why</th></tr></thead>
+                                <tbody>
+                                    <tr t-foreach="this.data.forecast.next.slice(0, 7)" t-as="line" t-key="line.date">
+                                        <td class="text-nowrap" t-out="this.formatDate(line.date)"/>
+                                        <td class="text-end" t-out="this.formatQuantity(line.expected)"/>
+                                        <td class="text-end text-nowrap"><t t-out="this.formatQuantity(line.lower)"/> – <t t-out="this.formatQuantity(line.upper)"/></td>
+                                        <td class="text-muted small" t-out="line.explanation"/>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="col-12 col-xl-6">
+                        <div t-if="this.data.rule" class="border rounded p-3 bg-view mb-3">
+                            <h3>Why this quantity to order?</h3>
+                            <div class="o_demand_explanation" t-out="this.data.rule.explanation"/>
+                        </div>
+                        <div t-if="this.data.forecast" class="border rounded p-3 bg-view">
+                            <h3>Why this prediction?</h3>
+                            <div class="o_demand_explanation" t-out="this.data.forecast.explanation"/>
+                            <a href="#" t-on-click.prevent="() => this.openForecast()">Open the trained model</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </Layout>
+    </div>
+</templates>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="stock_demand_forecast.DemandChart">
+        <div class="position-relative w-100 o_demand_chart">
+            <canvas t-ref="this.chart.ref"/>
+        </div>
+    </t>
+
+    <t t-name="stock_demand_forecast.LearningCurve">
+        <div class="position-relative w-100" t-attf-style="height: {{ this.props.height }}px">
+            <canvas t-ref="this.chart.ref"/>
+        </div>
+    </t>
+
+    <t t-name="stock_demand_forecast.DemandForecastChart">
+        <DemandChart t-if="this.data.points.length" t-key="this.key" data="this.data" history="this.history"/>
+        <t t-if="this.data.learning_curve?.length">
+            <h3 class="mt-4">How it learnt</h3>
+            <p class="text-muted mb-1">Error of the agent as it was training: the curve goes down while it improves, then flattens.</p>
+            <LearningCurve t-key="this.key" curve="this.data.learning_curve"/>
+        </t>
+    </t>
+</templates>

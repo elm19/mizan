@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_replenishment_evaluation_list" model="ir.ui.view">
+        <field name="name">replenishment.evaluation.list</field>
+        <field name="model">replenishment.evaluation</field>
+        <field name="arch" type="xml">
+            <list create="0">
+                <field name="product_id"/>
+                <field name="warehouse_id" optional="hide"/>
+                <field name="state" widget="badge" decoration-success="state == 'done'" decoration-info="state in ('queued', 'running')" decoration-danger="state == 'failed'" decoration-muted="state == 'draft'"/>
+                <field name="progress" widget="progressbar" invisible="state != 'running'"/>
+                <field name="date_from"/>
+                <field name="date_to"/>
+                <field name="runs" invisible="state != 'done'"/>
+                <field name="seeds" invisible="state != 'done'"/>
+                <field name="evaluated_on"/>
+                <field name="duration" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_replenishment_evaluation_form" model="ir.ui.view">
+        <field name="name">replenishment.evaluation.form</field>
+        <field name="model">replenishment.evaluation</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0">
+                <header>
+                    <button name="action_start" type="object" string="Start" class="btn-primary" invisible="state not in ('draft', 'failed')"/>
+                    <button name="action_stop" type="object" string="Stop" invisible="state not in ('queued', 'running')"/>
+                    <field name="state" widget="statusbar" statusbar_visible="queued,running,done"/>
+                </header>
+                <div class="alert alert-danger mb-0" role="alert" invisible="state != 'failed'">
+                    <strong>The evaluation failed.</strong>
+                    <field name="error" class="o_text_overflow"/>
+                </div>
+                <sheet>
+                    <div class="oe_title mw-100"><h1><field name="product_id"/></h1></div>
+                    <group>
+                        <group>
+                            <label for="date_from" string="Held-Out Months" invisible="state != 'done'"/>
+                            <div class="o_row" invisible="state != 'done'">
+                                <field name="date_from" class="oe_inline"/> to <field name="date_to" class="oe_inline"/>
+                            </div>
+                            <field name="warehouse_id" groups="stock.group_stock_multi_warehouses"/>
+                            <field name="progress" widget="progressbar" invisible="state != 'running'"/>
+                        </group>
+                        <group invisible="state != 'done'">
+                            <field name="runs"/>
+                            <field name="seeds"/>
+                            <field name="evaluated_on"/>
+                            <field name="duration"/>
+                        </group>
+                    </group>
+                    <field name="line_ids" invisible="state != 'done'">
+                        <list>
+                            <field name="scenario"/>
+                            <field name="currency_id" column_invisible="True"/>
+                            <field name="policy"/>
+                            <field name="levels" optional="show"/>
+                            <field name="cost" widget="monetary"/>
+                            <field name="holding" widget="monetary"/>
+                            <field name="stockout" widget="monetary"/>
+                            <field name="ordering" widget="monetary"/>
+                            <field name="served" widget="percentage"/>
+                            <field name="stock"/>
+                            <field name="orders"/>
+                            <field name="run_deviation" optional="show"/>
+                            <field name="seed_deviation" optional="show"/>
+                            <field name="gap" widget="monetary" optional="show"/>
+                            <field name="gap_interval" optional="hide"/>
+                            <field name="blind" widget="percentage" optional="hide"/>
+                            <field name="verdict" widget="badge" decoration-success="verdict == 'better'" decoration-danger="verdict == 'worse'" decoration-info="verdict == 'equal'" decoration-muted="verdict == 'reference'"/>
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_replenishment_evaluation" model="ir.actions.act_window">
+        <field name="name">Evaluations</field>
+        <field name="res_model">replenishment.evaluation</field>
+        <field name="path">replenishment-evaluations</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Compare the agents with the Min-Max</p>
+            <p>Select agents in Purchasing &gt; Replenishment Agents, and click Evaluate.</p>
+        </field>
+    </record>
+
+    <record id="view_replenishment_evaluation_line_list" model="ir.ui.view">
+        <field name="name">replenishment.evaluation.line.list</field>
+        <field name="model">replenishment.evaluation.line</field>
+        <field name="arch" type="xml">
+            <list create="0">
+                <field name="product_id"/>
+                <field name="scenario"/>
+                <field name="policy"/>
+                <field name="levels" optional="hide"/>
+                <field name="currency_id" column_invisible="True"/>
+                <field name="cost" widget="monetary"/>
+                <field name="holding" widget="monetary"/>
+                <field name="stockout" widget="monetary"/>
+                <field name="ordering" widget="monetary"/>
+                <field name="served" widget="percentage"/>
+                <field name="days_served" widget="percentage" optional="hide"/>
+                <field name="stock"/>
+                <field name="stock_value" widget="monetary" optional="hide"/>
+                <field name="orders"/>
+                <field name="run_deviation"/>
+                <field name="seed_count" optional="hide"/>
+                <field name="seed_deviation"/>
+                <field name="gap" widget="monetary"/>
+                <field name="gap_interval" optional="hide"/>
+                <field name="gap_rate" widget="percentage"/>
+                <field name="wins" optional="hide"/>
+                <field name="blind" widget="percentage" optional="hide"/>
+                <field name="verdict" widget="badge" decoration-success="verdict == 'better'" decoration-danger="verdict == 'worse'" decoration-info="verdict == 'equal'" decoration-muted="verdict == 'reference'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_replenishment_evaluation_line_pivot" model="ir.ui.view">
+        <field name="name">replenishment.evaluation.line.pivot</field>
+        <field name="model">replenishment.evaluation.line</field>
+        <field name="arch" type="xml">
+            <pivot>
+                <field name="product_id" type="row"/>
+                <field name="policy" type="col"/>
+                <field name="cost" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="view_replenishment_evaluation_line_graph" model="ir.ui.view">
+        <field name="name">replenishment.evaluation.line.graph</field>
+        <field name="model">replenishment.evaluation.line</field>
+        <field name="arch" type="xml">
+            <graph type="bar" stacked="0">
+                <field name="product_id"/>
+                <field name="policy"/>
+                <field name="cost" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="view_replenishment_evaluation_line_search" model="ir.ui.view">
+        <field name="name">replenishment.evaluation.line.search</field>
+        <field name="model">replenishment.evaluation.line</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="product_id"/>
+                <filter string="Real Delays" name="holdout" domain="[('scenario', '=', 'holdout')]"/>
+                <filter string="More Irregular Delays" name="stressed" domain="[('scenario', '=', 'stressed')]"/>
+                <separator/>
+                <filter string="DQN and PPO" name="agents" domain="[('policy', 'in', ('dqn', 'ppo'))]"/>
+                <group>
+                    <filter string="Product" name="group_by_product" context="{'group_by': 'product_id'}"/>
+                    <filter string="Policy" name="group_by_policy" context="{'group_by': 'policy'}"/>
+                    <filter string="Delays" name="group_by_scenario" context="{'group_by': 'scenario'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_replenishment_evaluation_line" model="ir.actions.act_window">
+        <field name="name">Evaluation Figures</field>
+        <field name="res_model">replenishment.evaluation.line</field>
+        <field name="path">replenishment-figures</field>
+        <field name="view_mode">list,pivot,graph</field>
+        <field name="context">{'search_default_holdout': 1}</field>
+    </record>
+
+    <record id="action_replenishment_comparison" model="ir.actions.client">
+        <field name="name">Agents vs Min-Max</field>
+        <field name="tag">stock_demand_forecast.replenishment_comparison</field>
+        <field name="path">agents-vs-min-max</field>
+    </record>
+
+    <menuitem id="menu_replenishment_comparison" action="action_replenishment_comparison" parent="menu_demand_analysis" sequence="30"/>
+    <menuitem id="menu_replenishment_evaluation_line" action="action_replenishment_evaluation_line" parent="menu_demand_analysis" sequence="40"/>
+    <menuitem id="menu_replenishment_evaluation" action="action_replenishment_evaluation" parent="menu_demand_analysis" sequence="50"/>
+</odoo>

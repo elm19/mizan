@@ -1,0 +1,198 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="replenishment_agent_results">
+        <table class="table table-sm mb-0">
+            <thead>
+                <tr>
+                    <th>Policy</th>
+                    <th class="text-end">Daily Cost</th>
+                    <th class="text-end">Storage</th>
+                    <th class="text-end">Stockouts</th>
+                    <th class="text-end">Orders</th>
+                    <th class="text-end">Demand Served</th>
+                    <th class="text-end">Average Stock</th>
+                    <th class="text-end">Orders Placed</th>
+                    <th class="text-end">Min / Max</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr t-foreach="rows" t-as="row" t-att-class="'fw-bold' if row_first else ''">
+                    <t t-set="values" t-value="row[1]"/>
+                    <td t-out="row[0]"/>
+                    <td class="text-end"><t t-out="'%.2f' % values['cost']"/> <span class="text-muted fw-normal">± <t t-out="'%.2f' % (2 * values['error'])"/></span></td>
+                    <td class="text-end" t-out="'%.2f' % values['holding']"/>
+                    <td class="text-end" t-out="'%.2f' % values['stockout']"/>
+                    <td class="text-end" t-out="'%.2f' % values['ordering']"/>
+                    <td class="text-end"><t t-out="'%.1f' % (100 * values['served'])"/>%</td>
+                    <td class="text-end" t-out="'%.0f' % values['stock']"/>
+                    <td class="text-end" t-out="'%.1f' % values['orders']"/>
+                    <td class="text-end" t-out="'%d / %d' % tuple(values['levels']) if values.get('levels') else '—'"/>
+                </tr>
+            </tbody>
+        </table>
+    </template>
+
+    <record id="view_replenishment_agent_list" model="ir.ui.view">
+        <field name="name">replenishment.agent.list</field>
+        <field name="model">replenishment.agent</field>
+        <field name="arch" type="xml">
+            <list>
+                <header>
+                    <button name="action_train" type="object" string="Train"/>
+                    <button name="action_decide" type="object" string="Decide Now"/>
+                    <button name="action_evaluate" type="object" string="Evaluate"/>
+                </header>
+                <field name="product_id"/>
+                <field name="warehouse_id" optional="hide"/>
+                <field name="algorithm"/>
+                <field name="state" widget="badge" decoration-success="state == 'trained'" decoration-info="state in ('queued', 'running')" decoration-danger="state == 'failed'" decoration-muted="state == 'draft'"/>
+                <field name="progress" widget="progressbar" invisible="state != 'running'"/>
+                <field name="currency_id" column_invisible="True"/>
+                <field name="cost" widget="monetary" invisible="not verdict"/>
+                <field name="tuned_cost" widget="monetary" invisible="not verdict"/>
+                <field name="formula_cost" widget="monetary" invisible="not verdict"/>
+                <field name="verdict" width="220px" widget="badge" decoration-success="verdict == 'better'" decoration-info="verdict == 'equal'" decoration-warning="verdict == 'partial'" decoration-danger="verdict == 'worse'"/>
+                <field name="decision_unreliable" column_invisible="True"/>
+                <field name="decision_qty" invisible="not decision_date" decoration-danger="decision_unreliable"/>
+                <field name="decision_date" optional="show"/>
+                <field name="trained_on" optional="hide"/>
+                <field name="duration" optional="hide" invisible="not verdict"/>
+                <field name="seed" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_replenishment_agent_form" model="ir.ui.view">
+        <field name="name">replenishment.agent.form</field>
+        <field name="model">replenishment.agent</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_train" type="object" string="Train" class="btn-primary" invisible="state in ('queued', 'running', 'trained') or library_error" data-hotkey="q"/>
+                    <button name="action_decide" type="object" string="Decide Now" class="btn-primary" invisible="state in ('queued', 'running') or not trained_on or library_error" data-hotkey="d"/>
+                    <button name="action_train" type="object" string="Train Again" invisible="state != 'trained' or library_error" confirm="The present agent is replaced when the training ends."/>
+                    <button name="action_stop" type="object" string="Stop" invisible="state not in ('queued', 'running')"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,queued,running,trained"/>
+                </header>
+                <div class="alert alert-warning mb-0" role="alert" invisible="not library_error">
+                    <field name="library_error"/>
+                </div>
+                <div class="alert alert-danger mb-0" role="alert" invisible="state != 'failed'">
+                    <strong>The training failed.</strong>
+                    <field name="error" class="o_text_overflow"/>
+                </div>
+                <field name="decision_unreliable" invisible="1"/>
+                <div class="alert alert-warning mb-0" role="alert" invisible="not decision_unreliable or state in ('queued', 'running')">
+                    <strong>Do not rely on this decision.</strong>
+                    In the present situation, this agent would order nothing even with an empty stock: the
+                    demand is too far from what it has learnt. Follow the Min-Max, or train it again.
+                </div>
+                <sheet>
+                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
+                    <field name="active" invisible="1"/>
+                    <field name="trained_on" invisible="1"/>
+                    <field name="currency_id" invisible="1"/>
+                    <div class="oe_title mw-100">
+                        <label for="product_id"/>
+                        <h1><field name="product_id" class="w-100" placeholder="e.g. Steel Bracket" readonly="state in ('queued', 'running')" options="{'no_create': True}"/></h1>
+                    </div>
+                    <widget name="replenishment_agent_progress" invisible="state not in ('queued', 'running')"/>
+                    <group>
+                        <group string="Training">
+                            <field name="algorithm" widget="radio" options="{'horizontal': true}" readonly="state in ('queued', 'running')"/>
+                            <field name="total_steps" readonly="state in ('queued', 'running')"/>
+                            <field name="learning_rate" readonly="state in ('queued', 'running')"/>
+                            <field name="discount" readonly="state in ('queued', 'running')"/>
+                            <field name="seed" readonly="state in ('queued', 'running')"/>
+                            <field name="warehouse_id" groups="stock.group_stock_multi_warehouses" readonly="state in ('queued', 'running')"/>
+                        </group>
+                        <group string="Result" invisible="not verdict">
+                            <field name="verdict" widget="badge" decoration-success="verdict == 'better'" decoration-info="verdict == 'equal'" decoration-warning="verdict == 'partial'" decoration-danger="verdict == 'worse'"/>
+                            <field name="cost" widget="monetary"/>
+                            <field name="tuned_cost" widget="monetary"/>
+                            <field name="formula_cost" widget="monetary"/>
+                        </group>
+                        <group string="Decision" invisible="not decision_date" colspan="2">
+                            <label for="decision_qty"/>
+                            <div class="o_row">
+                                <field name="decision_qty" class="oe_inline fw-bold"/> <field name="uom_id" class="oe_inline" groups="uom.group_uom"/>
+                            </div>
+                            <field name="decision_text"/>
+                            <field name="decision_date"/>
+                        </group>
+                    </group>
+                    <div invisible="not results" class="mb-4">
+                        <field name="results" invisible="1"/>
+                        <field name="results_table" class="w-100"/>
+                        <p class="text-muted mt-2">
+                            On the validation period, with its real demand, and delays drawn from the receipts. The agent did not learn from this period, but the default settings were chosen on it: the final evaluation is made on the held-out months.
+                        </p>
+                    </div>
+                    <notebook>
+                        <page string="Learning Curve" name="curve" invisible="not learning_curve or state in ('queued', 'running')">
+                            <p class="text-muted mb-1">Daily cost as the training goes. The version with the lowest cost in the simulator is kept: the validation period is only there to compare it with the Min-Max.</p>
+                            <field name="learning_curve" widget="agent_learning_curve" nolabel="1" class="d-block w-100"/>
+                        </page>
+                        <page string="Details" name="details" invisible="not trained_on">
+                            <group>
+                                <group string="Periods">
+                                    <field name="training_start"/>
+                                    <field name="validation_start"/>
+                                    <field name="holdout_start"/>
+                                </group>
+                                <group string="Run">
+                                    <field name="started_on"/>
+                                    <field name="trained_on"/>
+                                    <field name="duration"/>
+                                    <field name="model_filename" invisible="1"/>
+                                    <field name="model_file" filename="model_filename"/>
+                                </group>
+                                <group string="Settings" colspan="2">
+                                    <field name="settings_text" nolabel="1" colspan="2"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page string="Notes" name="notes">
+                            <field name="note" placeholder="What this agent is meant to test..."/>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_replenishment_agent_search" model="ir.ui.view">
+        <field name="name">replenishment.agent.search</field>
+        <field name="model">replenishment.agent</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="product_id"/>
+                <filter string="PPO" name="ppo" domain="[('algorithm', '=', 'ppo')]"/>
+                <filter string="DQN" name="dqn" domain="[('algorithm', '=', 'dqn')]"/>
+                <separator/>
+                <filter string="Trained" name="trained" domain="[('state', '=', 'trained')]"/>
+                <filter string="In Progress" name="busy" domain="[('state', 'in', ('queued', 'running'))]"/>
+                <filter string="Failed" name="failed" domain="[('state', '=', 'failed')]"/>
+                <separator/>
+                <filter string="Archived" name="inactive" domain="[('active', '=', False)]"/>
+                <group>
+                    <filter string="Product" name="group_by_product" context="{'group_by': 'product_id'}"/>
+                    <filter string="Algorithm" name="group_by_algorithm" context="{'group_by': 'algorithm'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_replenishment_agent" model="ir.actions.act_window">
+        <field name="name">Replenishment Agents</field>
+        <field name="res_model">replenishment.agent</field>
+        <field name="path">replenishment-agents</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Train an agent to order a product</p>
+            <p>It plays thousands of days in a simulator made of the real demand, delays and costs, and learns how much to order each day.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_replenishment_agent" action="action_replenishment_agent" parent="menu_demand_purchasing" sequence="30"/>
+</odoo>

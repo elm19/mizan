@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_supplier_lead_time_list" model="ir.ui.view">
+        <field name="name">product.supplierinfo.lead.time.list</field>
+        <field name="model">product.supplierinfo</field>
+        <field name="priority">110</field>
+        <field name="arch" type="xml">
+            <list create="0" delete="0" default_order="partner_id, product_tmpl_id">
+                <field name="partner_id"/>
+                <field name="product_tmpl_id" string="Product"/>
+                <field name="product_id" string="Variant" optional="hide" groups="product.group_product_variant"/>
+                <field name="currency_id" column_invisible="True"/>
+                <field name="price" widget="monetary" optional="show"/>
+                <field name="min_qty" string="Minimum Qty" width="115px" optional="show"/>
+                <field name="delay" string="Configured (Days)" width="135px"/>
+                <field name="lead_receipt_count" width="80px"/>
+                <field name="lead_mean_days" width="115px" invisible="not lead_receipt_count"/>
+                <field name="lead_deviation_days" width="120px" invisible="lead_receipt_count &lt; 2"/>
+                <field name="lead_used_days" width="125px" decoration-bf="1"/>
+                <field name="lead_source" width="145px" widget="badge" decoration-success="lead_source == 'observed'" decoration-muted="lead_source == 'configured'"/>
+                <field name="lead_delays" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_supplier_lead_time" model="ir.actions.act_window">
+        <field name="name">Supplier Lead Times</field>
+        <field name="res_model">product.supplierinfo</field>
+        <field name="path">supplier-lead-times</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_id" ref="view_supplier_lead_time_list"/>
+        <field name="search_view_id" ref="product.product_supplierinfo_search_view"/>
+        <field name="context">{'visible_product_tmpl_id': False, 'search_default_active': True}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No vendor yet</p>
+            <p>Add vendors to your products, in their Purchase tab, to compare the delays agreed on with the real ones.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_supplier_lead_time" action="action_supplier_lead_time"
+        parent="menu_demand_purchasing" sequence="20"/>
+
+    <record id="product_supplierinfo_form_view" model="ir.ui.view">
+        <field name="name">product.supplierinfo.form.lead.time</field>
+        <field name="model">product.supplierinfo</field>
+        <field name="inherit_id" ref="product.product_supplierinfo_form_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet/group" position="after">
+                <group string="Real Lead Time" name="lead_time" invisible="not id">
+                    <group>
+                        <label for="lead_used_days"/>
+                        <div class="o_row">
+                            <field name="lead_used_days" class="oe_inline"/> days
+                            <field name="lead_source" widget="badge" class="ms-2" decoration-success="lead_source == 'observed'" decoration-muted="lead_source == 'configured'"/>
+                        </div>
+                        <field name="lead_receipt_count"/>
+                        <field name="lead_mean_days" invisible="not lead_receipt_count"/>
+                        <field name="lead_deviation_days" invisible="lead_receipt_count &lt; 2"/>
+                    </group>
+                    <group>
+                        <field name="lead_delays" invisible="not lead_receipt_count"/>
+                        <div class="text-muted" colspan="2" invisible="lead_source != 'configured'">
+                            There are too few receipts for their average to be reliable: the delay configured above is used.
+                        </div>
+                    </group>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- In the vendors of the product, and in the vendor pricelists -->
+    <record id="product_supplierinfo_tree_view" model="ir.ui.view">
+        <field name="name">product.supplierinfo.list.lead.time</field>
+        <field name="model">product.supplierinfo</field>
+        <field name="inherit_id" ref="product.product_supplierinfo_tree_view"/>
+        <field name="arch" type="xml">
+            <field name="delay" position="after">
+                <field name="lead_used_days" width="125px" optional="show"/>
+                <field name="lead_source" width="145px" widget="badge" optional="show" decoration-success="lead_source == 'observed'" decoration-muted="lead_source == 'configured'"/>
+                <field name="lead_receipt_count" optional="hide"/>
+                <field name="lead_mean_days" optional="hide"/>
+                <field name="lead_deviation_days" optional="hide"/>
+            </field>
+        </field>
+    </record>
+</odoo>
