@@ -38,6 +38,14 @@ class MizanCopilot(Controller):
             question, preset_id, product_id, supplier_id, proposal_id, question_precedente
         )
 
+    @route("/mizan_copilot/explain_choices", type="jsonrpc", auth="user")
+    def explain_choices(self, context=None):
+        return _client(context).explain_choices()
+
+    @route("/mizan_copilot/explain", type="jsonrpc", auth="user")
+    def explain(self, question, kind, key, context=None):
+        return _client(context).explain(question, kind, key)
+
     @route("/mizan_copilot/feedback", type="jsonrpc", auth="user")
     def feedback(self, answer_id, verdict, corrected_sql=None, comment=None, context=None):
         return _client(context).feedback(answer_id, verdict, corrected_sql, comment)

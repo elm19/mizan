@@ -37,7 +37,7 @@ LABELS = {
     "fonctions-qwen7b": "Local : la même chose, sans les requêtes sur les propositions",  # B
     "copilote-local": "Local : le modèle écrit lui-même la requête SQL",  # C-local
     "copilote-api": (
-        "Modèle externe par API (Groq) : les questions et la description des vues quittent l'entreprise"
+        "Modèle externe par API (Groq) : les questions, la description des vues et les résultats quittent l'entreprise"
     ),
     "hybride": "Local : requête écrite à l'avance d'abord, puis requête écrite par le modèle",  # D
 }

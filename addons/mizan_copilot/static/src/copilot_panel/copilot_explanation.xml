@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-name="mizan_copilot.CopilotExplanation">
+        <t t-set="entry" t-value="this.props.entry"/>
+        <t t-set="answer" t-value="entry.answer"/>
+        <div class="o_mizan_explanation card mb-3">
+            <div class="card-body">
+                <h5 class="o_mizan_question text-prewrap" t-out="entry.question"/>
+                <div t-if="entry.pending" class="o_mizan_pending text-muted">Explication en cours…</div>
+                <div t-elif="entry.error" class="o_mizan_error alert alert-danger mb-0" role="alert"
+                     t-out="entry.error"/>
+                <t t-else="">
+                    <div class="o_mizan_subject_name text-muted mb-2" t-out="answer.sujet"/>
+                    <div class="o_mizan_reply text-prewrap mb-2" t-out="answer.reponse"/>
+                    <CopilotChart t-if="answer.chart" type="answer.chart.type" data="answer.chart.data"/>
+                    <div class="small text-muted">
+                        Expliqué d'après les chiffres qu'Odoo a enregistrés à l'entraînement. À vérifier avant de décider.
+                    </div>
+                    <div class="d-flex align-items-center justify-content-between mt-2">
+                        <span class="o_mizan_details small text-muted" t-out="this.details"/>
+                        <button type="button" class="o_mizan_report btn btn-secondary btn-sm"
+                                t-on-click="() => this.props.report(entry)">Signaler</button>
+                    </div>
+                </t>
+            </div>
+        </div>
+    </t>
+
+</templates>

@@ -285,7 +285,8 @@ class TestScope(ReadingCase):
         path = "/json/2/purchase.order/search_read"
         key = self.key()
         self.assertEqual(self.post(key, path).status_code, 200)
-        past = Datetime.now() - timedelta(seconds=1)
+        # PostgreSQL compares with the start of the transaction, which is this test: one second is too short
+        past = Datetime.now() - timedelta(hours=1)
         self.env.cr.execute("UPDATE res_users_apikeys SET expiration_date = %s", [past])
         self.assertEqual(self.post(key, path).status_code, 401)
         with self.env["mizan.copilot.client"].with_user(self.buyer)._reading_key() as used:

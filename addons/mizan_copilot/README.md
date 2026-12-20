@@ -75,8 +75,12 @@ Après une mise à jour de l'add-on, redémarrer Odoo : la portée est du code, 
 
 ## Lire une réponse (plan ERG-01)
 
-Seul l'affichage change : le service rend les colonnes et les valeurs de la requête telles qu'elles sont.
+Le service rend les colonnes et les valeurs de la requête telles qu'elles sont.
 
+- **Phrase.** Pour une question libre, la carte commence par la réponse en une à trois phrases, dans la langue de la
+  question, rédigée à partir du résultat (`reponse`). Le tableau, le graphique et la requête restent dessous : ils font
+  foi. Si la phrase n'a pas pu être rédigée, la carte le dit et montre le résultat seul. Une question pré-remplie n'a pas
+  de phrase.
 - **Confiance.** Pour une réponse du modèle, la carte écrit « 5 essais sur 5 donnent cette réponse. À vérifier avant
   de décider. », d'après le champ `essais` du service (le nombre d'accords est l'arrondi de `confidence × essais`) ; une
   bulle dit comment ils sont comptés. Une abstention écrit « 2 essais sur 5 donnent la même réponse. », puis le message
@@ -93,6 +97,19 @@ Seul l'affichage change : le service rend les colonnes et les valeurs de la requ
   chaque réponse : un panneau déjà ouvert suit donc les Réglages. Chaque réponse porte en petit
   « copilote-local · <modèle> · 3 s », la durée arrondie à la seconde (« moins d'une seconde » sous une demi-seconde),
   comme la carte d'une fiche ; « (modèle non évalué) » suit un modèle local que l'étude n'a pas évalué.
+
+## Expliquer un modèle
+
+La liste « Interroger » propose « Les données », puis les modèles de prévision et les agents (PPO, DQN) entraînés dans
+`stock_demand_forecast` ; la liste « Produit » choisit l'article, ou le modèle en général. La question porte alors sur ce
+modèle : « Comment expliquer les prédictions de ce modèle ? ».
+
+- `models/explainer.py` lit, **avec les droits de l'utilisateur**, ce que l'entraînement a enregistré : l'explication,
+  les erreurs mesurées, les prévisions, les coûts et les dernières décisions. Rien n'est recalculé.
+- Le service (`POST /v1/explain`) rédige le texte à partir de ces seuls faits. Un agent est un réseau de neurones : ce
+  qu'il observe et ce qu'il coûte sont connus, la raison exacte d'une quantité ne l'est pas.
+- Le graphique vient d'Odoo, pas du modèle de langage.
+- Sans `stock_demand_forecast`, ou sans droit de le lire, la liste n'apparaît pas.
 
 ## Paramètres
 
@@ -127,7 +144,7 @@ répond.
 | Local : la même chose, sans les requêtes sur les propositions | Pour retrouver exactement le moteur évalué |
 | Local : le modèle écrit lui-même la requête SQL | Pour des questions plus libres, ou avec un modèle sans appel de fonctions |
 | Local : requête écrite à l'avance d'abord, puis requête écrite par le modèle | Pour les deux à la fois, avec des réponses plus longues à venir |
-| Modèle externe par API (Groq) | Seulement si l'entreprise accepte que les questions, la description des vues et les exemples partent chez Groq. Aucune ligne de résultat n'y part |
+| Modèle externe par API (Groq) | Seulement si l'entreprise accepte que les questions, la description des vues et les exemples partent chez Groq, ainsi que les 30 premières lignes de chaque résultat et les chiffres des modèles expliqués |
 
 - **Modèle local** : la liste donne les modèles installés sur le serveur. « (évalué, recommandé) » marque celui de
   l'étude ; avec un autre, chaque réponse porte « modèle non évalué ». Il sert aussi à comprendre les questions de

@@ -345,7 +345,8 @@ def classify_parts(messages: list[dict]) -> list[tuple[str, int]]:
     """The nature and the size (characters) of each message of a send, for the SEC-06 journal (decision 9).
 
     The natures are the schema and rules (and examples), the question, and, on a correction, the faulty query
-    and the error message. None is a result row: the pipeline never sends one.
+    and the error message, none of them a result row. Two messages of the user in a row are those of an answer
+    in natural language (``service/narration.py``): the second one holds the rows or the facts it is written from.
     """
     parts: list[tuple[str, int]] = []
     for index, message in enumerate(messages):
@@ -357,7 +358,10 @@ def classify_parts(messages: list[dict]) -> list[tuple[str, int]]:
             nature = "requête proposée (correction)"
         elif role == "user":
             previous = messages[index - 1].get("role") if index > 0 else None
-            nature = "message d'erreur (correction)" if previous == "assistant" else "question"
+            nature = {
+                "assistant": "message d'erreur (correction)",
+                "user": "résultat ou faits (réponse rédigée)",
+            }.get(previous, "question")
         else:
             nature = role or "inconnu"
         parts.append((nature, len(content)))
@@ -365,7 +369,7 @@ def classify_parts(messages: list[dict]) -> list[tuple[str, int]]:
 
 
 class Journal:
-    """The SEC-06 journal: for each API send, the nature and size of each part, never the key, never a result.
+    """The SEC-06 journal: the nature and size of each part of an API send, never the key nor what a part holds.
 
     ``entries`` keeps the records in memory; with a ``path``, each is also appended as one JSONL line.
     """

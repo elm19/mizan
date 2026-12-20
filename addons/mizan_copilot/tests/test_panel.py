@@ -21,7 +21,7 @@ class TestPanel(TransactionCase):
         )
         self.assertEqual(done.returncode, 0, done.stderr)
         results = json.loads(done.stdout)
-        self.assertEqual(len(results), 21)
+        self.assertEqual(len(results), 23)
         for scenario, error in results.items():
             with self.subTest(scenario=scenario):
                 self.assertIsNone(error, error)
@@ -97,4 +97,5 @@ class TestPanel(TransactionCase):
             self.assertIn(shown, card)
         panel = (PANEL / "copilot_panel.xml").read_text(encoding="utf-8")
         self.assertIn('<CopilotRecord t-if="entry.answer?.fiches"', panel)
-        self.assertIn("commande P00012", panel, "the help of the field gives an example")
+        code = (PANEL / "copilot_panel.js").read_text(encoding="utf-8")
+        self.assertIn("commande P00012", code, "the help of the field gives an example")

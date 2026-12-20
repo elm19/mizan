@@ -198,6 +198,18 @@ def wire(system, client, run) -> None:
         system.pipeline.lexicon = catalog.Lexicon.read(run, companies=[1])
 
 
+def without_answer_rules(sent):
+    """``sent`` without the rules the service adds to ``copilote-api``, each found once in every prompt."""
+    stripped = []
+    for model, messages, *rest in sent:
+        for rule in engines.ANSWER_RULES:
+            line = json.dumps(f"{rule}\n", ensure_ascii=False)[1:-1]
+            assert messages.count(line) == 1
+            messages = messages.replace(line, "")
+        stripped.append((model, messages, *rest))
+    return stripped
+
+
 @pytest.mark.parametrize(("engine", "evaluated"), engines.ENGINES.items())
 def test_each_engine_sends_what_the_system_evaluated_sends(engine, evaluated):
     fake = Api if engine == "copilote-api" else Ollama
@@ -209,7 +221,10 @@ def test_each_engine_sends_what_the_system_evaluated_sends(engine, evaluated):
     system = systemes.SYSTEMS[evaluated]()
     wire(system, evaluated_client, Base())
     system.answer(QUESTION, [1])
-    assert served_client.sent == evaluated_client.sent
+    sent = served_client.sent
+    if engine == "copilote-api":  # the only difference: the rules that make the rows name what the answer says
+        sent = without_answer_rules(sent)
+    assert sent == evaluated_client.sent
     assert len(served_client.sent) >= 5
     if not engine.startswith("fonctions-qwen7b"):
         corrections = [

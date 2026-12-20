@@ -15,7 +15,7 @@ ENGINES = [
     ("hybride", "Local : requête écrite à l'avance d'abord, puis requête écrite par le modèle"),
     (
         "copilote-api",
-        "Modèle externe par API (Groq) : les questions et la description des vues quittent l'entreprise",
+        "Modèle externe par API (Groq) : les questions, la description des vues et les résultats quittent l'entreprise",
     ),
 ]
 DEFAULT_ENGINE = "fonctions-qwen7b-propositions"

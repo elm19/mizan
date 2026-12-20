@@ -304,6 +304,7 @@ def test_an_answer_gives_every_field_and_the_query_executed():
         "fiche_demandee": None,
         "essais": 5,
         "modele_evalue": True,
+        "reponse": None,  # no narrator here: see test_service_narration.py
     }
     assert engine.asked == [(QUESTION, [1, 3])]
 
@@ -351,7 +352,7 @@ def test_neither_a_question_pre_remplie_nor_a_reviewed_query_has_draws():
     assert (checked["engine"], checked["essais"]) == ("requete-relue", None)
 
 
-def test_the_answer_gains_essais_then_modele_evalue_and_no_other_field():
+def test_the_answer_gains_essais_modele_evalue_then_reponse_and_no_other_field():
     """Plans ERG-01 and CP-02/ODO-08: one field each; a panel of before reads the others as they were."""
     assert set(AskResponse.model_fields) == {
         "answer_id",
@@ -371,6 +372,7 @@ def test_the_answer_gains_essais_then_modele_evalue_and_no_other_field():
         "avertissement",
         "fiche_demandee",
         "modele_evalue",
+        "reponse",
     }
 
 

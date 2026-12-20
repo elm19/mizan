@@ -22,6 +22,8 @@
                     </div>
                     <div t-if="answer.avertissement" class="o_mizan_not_rewritten alert alert-info py-2 mb-2"
                          role="status" t-out="answer.avertissement"/>
+                    <div t-if="answer.reponse" class="o_mizan_reply text-prewrap fs-5 mb-2" t-out="answer.reponse"/>
+                    <div t-if="this.unwritten" class="o_mizan_unwritten text-muted mb-2" t-out="this.unwritten"/>
                     <div class="o_mizan_confidence text-muted mb-2" t-att-title="this.confidenceHelp"
                          t-out="this.confidence"/>
                     <div t-if="answer.abstained" class="o_mizan_abstention alert alert-warning" role="status"

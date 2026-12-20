@@ -39,6 +39,11 @@ to read only, in the header ``X-Mizan-Odoo-Key``. The record is read by JSON-2 w
 refusal of Odoo is an answer; a failure is a 502, with a short message. The key is in no log, no error and no
 line.
 
+Answers in natural language (``narration.py``): the model that the question chose writes the answer from the rows
+(``reponse``), within a turn of its own; a failure leaves it empty, and the rows stay the answer. ``/v1/explain``
+writes the explanation of a forecasting model or of an agent from the facts that Odoo sends. Neither the sentence
+nor the facts go to the registry.
+
 Registry (decision 12, HITL-02): each question of ``/v1/ask`` that passes the validation writes one line of
 ``query_log``, answer, abstention, question pré-remplie or error (its class only), never a row of the result;
 its ``answer_id`` is the identifier of the line. No answer without a trace: if the line cannot be written,
@@ -67,7 +72,7 @@ from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBearer
 
 from mizan_text2sql import config, corrections, llm, prompts, rewriting, sandbox, systems
-from mizan_text2sql.service import charts, context, engines, odoo, offer, records, registry
+from mizan_text2sql.service import charts, context, engines, narration, odoo, offer, records, registry
 from mizan_text2sql.service.schemas import (
     MAX_ID,
     AskRequest,
@@ -75,6 +80,8 @@ from mizan_text2sql.service.schemas import (
     ChartSuggestion,
     ContextQuestion,
     EnginesResponse,
+    ExplainRequest,
+    ExplainResponse,
     FeedbackRequest,
     FeedbackResponse,
     Health,
@@ -154,6 +161,7 @@ class Service:
         transport: How a request reaches Odoo, for its records (``odoo.Transport``).
         kept: The engines that the questions name (``engines.Kept``), built at their first use.
         choices: What a question may name (``offer.Offer``).
+        narrator: Who writes the answers in natural language (``narration.Narrator``); None writes none.
     """
 
     settings: Settings
@@ -168,6 +176,7 @@ class Service:
     transport: odoo.Transport = odoo.urllib_transport
     kept: engines.Kept | None = None
     choices: offer.Offer | None = None
+    narrator: narration.Narrator | None = None
 
     def __post_init__(self) -> None:
         if self.turn is None:
@@ -193,6 +202,31 @@ class Service:
             return self.engine, self.rewriter
         engine, model = self.choices.check(engine, model, self.settings.engine)
         return self.kept.get(engine, model), self.rewriter.with_model(model)
+
+    def tell(self, body: AskRequest, question: str, response: AskResponse) -> str | None:
+        """The answer to ``question`` in natural language, from the rows of ``response``, or None.
+
+        None without a narrator, without rows to tell of (an abstention), or if the model fails or is refused: the
+        rows are the answer, the sentence only says them.
+        """
+        if self.narrator is None or response.abstained:
+            return None
+        try:
+            # checked again: a reviewed query reads neither the engine nor the local model
+            engine, model = self.choices.check(body.moteur, body.modele_local, self.settings.engine)
+            with self.turn.hold():
+                return self.narrator.answer(
+                    question,
+                    response.sql,
+                    response.columns,
+                    response.rows,
+                    response.truncated,
+                    engine=engine,
+                    local_model=model,
+                )
+        except (offer.InvalidChoice, engines.Busy, llm.LlmError) as error:
+            logger.warning("réponse non rédigée : %s", type(error).__name__)
+            return None
 
     def reviewed_answer(self, question: str, companies: Sequence[int]) -> engines.Answer | None:
         """The answer of the reviewed query of ``question``, run under ``companies``, or None.
@@ -268,6 +302,7 @@ def build_service(settings: Settings | None = None) -> Service:
         reviewed=corrections.served(reviewed),
         kept=kept,
         choices=offer.Offer(settings.mode, llm.Client(settings.ollama_host, timeout=offer.OLLAMA_TIMEOUT)),
+        narrator=narration.Narrator(local_client, api_client),
     )
 
 
@@ -668,6 +703,9 @@ def create_app(factory: Callable[[], Service] = build_service) -> FastAPI:
             understood=understood,
             draws=found.draws,
         )
+        if body.preset_id is None:
+            response.reponse = service.tell(body, understood.question, response)
+            response.latency_s = round(time.perf_counter() - start, 3)
         _record(
             service,
             entry(
@@ -682,6 +720,67 @@ def create_app(factory: Callable[[], Service] = build_service) -> FastAPI:
             ),
         )
         return response
+
+    @router.post(
+        "/explain",
+        response_model=ExplainResponse,
+        summary="Expliquer un modèle ou un agent",
+        description="Une question sur un modèle de prévision ou un agent d'approvisionnement d'Odoo, et les faits "
+        "qu'Odoo a enregistrés à son sujet. Le modèle de langage n'écrit que d'après ces faits, dans la langue de la "
+        "question. Le registre garde le sujet et la question, jamais les faits ni l'explication.",
+        responses={
+            503: {"description": "Copilote occupé ou indisponible, ou registre injoignable"},
+            422: {"description": "Invalide, ou moteur ou modèle local que le service refuse"},
+        },
+    )
+    def explain(body: ExplainRequest, request: Request) -> ExplainResponse:
+        service: Service = request.app.state.service
+        start = time.perf_counter()
+        answer_id = uuid.uuid4()
+        try:
+            engine, local_model = service.choices.check(body.moteur, body.modele_local, service.settings.engine)
+        except offer.InvalidChoice as refused:
+            raise HTTPException(422, str(refused)) from None
+        model = service.narrator.model(engine, local_model)
+
+        def entry(**answered) -> registry.QueryEntry:
+            return registry.QueryEntry(
+                id=answer_id,
+                user_login=body.user_login,
+                company_ids=list(body.company_ids),
+                question=f"[{body.sujet}] {body.question}",
+                preset_id=None,
+                proposal_id=None,
+                engine=narration.EXPLAINER,
+                model=model,
+                code_commit=service.code_commit,
+                **answered,
+            )
+
+        def write() -> str:
+            with service.turn.hold():
+                return service.narrator.explain(
+                    body.question, body.sujet, body.faits, engine=engine, local_model=local_model
+                )
+
+        text = _answered(service, write, entry, start)
+        latency = round(time.perf_counter() - start, 3)
+        _record(
+            service,
+            entry(
+                views=[],
+                sql=None,
+                majority_sql=None,
+                confidence=1.0,  # no draws: as for a record
+                abstained=False,
+                row_count=0,
+                latency_s=latency,
+                error=None,
+            ),
+        )
+        return ExplainResponse(
+            answer_id=str(answer_id), reponse=text, engine=narration.EXPLAINER, model=model, latency_s=latency
+        )
 
     @router.post(
         "/records",

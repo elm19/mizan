@@ -190,6 +190,7 @@ def build_pipeline_messages(
     examples: Sequence[tuple[str, str]],
     descriptions: dict[str, ViewDescription] | None = None,
     template: str = SQL_ONLY,
+    extra_rules: Sequence[str] = (),
 ) -> list[dict]:
     """The chat messages of the pipeline (decision 7): the selected views, the examples, then the question.
 
@@ -204,6 +205,7 @@ def build_pipeline_messages(
         examples: ``(question, sql)`` pairs of the retained examples, closest first.
         descriptions: The view descriptions; read from the migrations by default.
         template: ``SQL_ONLY`` (default) or ``REASONING``.
+        extra_rules: Rules added by the service, none in the systems evaluated.
 
     Raises:
         ValueError: for an unknown template.
@@ -219,6 +221,7 @@ def build_pipeline_messages(
         "ne filtre pas sur societe_id.",
         "Quand la question donne la référence d'un article (un code comme E-COM13 ou FURN_8888), "
         "filtre sur la colonne reference, jamais sur le nom de l'article, que tu pourrais mal deviner.",
+        *extra_rules,
         "Voici les vues, décrites par leurs commentaires :",
         "",
         views_ddl(descriptions, views=views),

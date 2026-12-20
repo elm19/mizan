@@ -241,8 +241,9 @@ class TestChoice(CopilotCase):
         self.assertIn('name="mizan_copilot_local_model" widget="mizan_copilot_model"', arch)
         self.assertIn('name="action_mizan_copilot_check"', arch)
         warning = (
-            "Les questions, la description des vues et les exemples sont envoyés à Groq ; aucune ligne de "
-            "résultat n'est envoyée."
+            "Les questions, la description des vues et les exemples sont envoyés à Groq. Pour rédiger la "
+            "réponse, les 30 premières lignes du résultat le sont aussi ; pour expliquer un modèle, ses chiffres "
+            "et ses prévisions."
         )
         before = arch[: arch.index(warning)]
         self.assertIn("alert-danger", before[-160:])

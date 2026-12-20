@@ -351,7 +351,8 @@ La graine part sous le nom attendu par chaque fournisseur (`random_seed` pour Mi
   repart de cette clé. Après une réponse, l'appel suivant repart de la clé qui a répondu. Après 10 refus de
   suite, la campagne s'arrête et reprend par le CSV.
 - **Journal de SEC-06** (`llm.Journal`) : chaque envoi est noté par nature et par taille, jamais la clé, jamais
-  une ligne de résultat.
+  une ligne de résultat. La réponse rédigée envoie des lignes (« résultat ou faits (réponse rédigée) ») : le journal en
+  note la taille, pas le contenu.
 - **Message d'erreur d'une correction** (suite S10 de QR2, SEC-06). En mode API, une erreur de PostgreSQL de
   classe 22 (exception de données) ou 23 ne part que sous la forme de son SQLSTATE et d'un message générique
   (`pipeline.correction_error`) : son message peut citer une valeur lue, comme `invalid input syntax for type
@@ -869,6 +870,9 @@ d'erreur de classe 22 ou 23 ne part vers l'API que sous la forme de son SQLSTATE
 Odoo envoie son choix avec chaque question (`moteur`, `modele_local`) : il vaut dès la question suivante, sans
 redémarrage. `GET /v1/moteurs` donne ce qui est au choix.
 
+- **Deux règles de plus pour `copilote-api`** (`engines.ANSWER_RULES`) : elles demandent le nom de l'article et la mesure,
+  que la réponse rédigée cite. Les mesures de QR2 ont été faites sans elles : l'exactitude publiée ne vaut pas telle
+  quelle pour ce moteur tant qu'il n'est pas remesuré.
 - **Le serveur garde la main sur les envois.** `copilote-api` demande le mode `api` et la clé de Groq, qui restent
   dans `.env` : Odoo choisit parmi ce que le serveur permet, sans jamais l'élargir (SEC-06). En mode `local`, aucun
   client d'API n'existe.
@@ -921,6 +925,12 @@ leurs descriptions en français.
   `/v1/records` ; sinon `null`). `answer_id` est l'identifiant de la ligne du registre, sauf avec `fiche_demandee` :
   la ligne, et la réponse à signaler, sont alors celles de `/v1/records`. Un champ
   inconnu est refusé (422) : mettre le service à jour avant l'add-on.
+  `reponse` est la réponse en langage naturel (`service/narration.py`), écrite par le modèle du moteur à partir de la
+  requête et des 30 premières lignes ; `null` pour une abstention, une question pré-remplie ou une rédaction en échec :
+  les lignes sont rendues quand même. Avec `copilote-api`, ces lignes partent chez Groq.
+- **`POST /v1/explain`** : `question`, `sujet`, `faits` (16 000 caractères au plus, lus par l'add-on avec les droits de
+  l'utilisateur), `user_login`, `company_ids`, `moteur` et `modele_local` facultatifs. Le modèle explique un modèle de
+  prévision ou un agent d'après ces seuls faits, qui ne sont pas gardés au registre.
 - **`POST /v1/records`** (CP-08) : la fiche que `fiche_demandee` a nommée, lue dans Odoo avec la clé de l'acheteur.
   Voir « Consulter une fiche ».
 - **`POST /v1/feedback`** (lot 3, HITL-02) : `answer_id`, `user_login`, `verdict` (`erronee` ou `correcte`),

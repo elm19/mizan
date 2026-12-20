@@ -15,6 +15,15 @@ const PREVIOUS = "Quel montant avons-nous livré en mars 2026 ?";
 const UNDERSTOOD = "Quel montant avons-nous livré en novembre 2026 ?";
 const VALUE = "valeur-de-l-erp-7c2f"; // a row of an answer, which no request may hold
 
+/** The models that Odoo can explain: one trained for two products, one for none. */
+const MODELS = [
+    {
+        key: "forecast_model:1", group: "Prévision", label: "Régression", kind: "forecast_model", id: 1,
+        target_kind: "forecast", targets: [{ id: 7, label: "Vis" }, { id: 8, label: "Lampe" }],
+    },
+    { key: "algorithm:ppo", group: "Agents", label: "PPO", kind: "algorithm", id: "ppo", target_kind: "agent", targets: [] },
+];
+
 class Component {}
 
 /** The class `name` of `file`, its imports read from `stubs`. */
@@ -43,6 +52,7 @@ function open(reply, props = {}, health = () => ({ status: "ok" })) {
         RecordSelector: null,
         ControlPanel: null,
         CopilotAnswer: null,
+        CopilotExplanation: null,
         CopilotRecord: null,
         FeedbackDialog: "FeedbackDialog",
         standardActionServiceProps: {},
@@ -54,10 +64,10 @@ function open(reply, props = {}, health = () => ({ status: "ok" })) {
         useOwnedDialogs: () => (dialog, given) => dialogs.push([dialog, given]),
         registry: { category: () => ({ add() {} }) },
         callCopilot: async (route, body) => {
-            if (route !== "ask") {
-                return { data: route === "health" ? health() : [] };
+            if (!["ask", "explain"].includes(route)) {
+                return { data: { health: health(), explain_choices: MODELS }[route] ?? [] };
             }
-            sent.push(body);
+            sent.push(route === "ask" ? body : { route, ...body });
             return reply(body);
         },
     };
@@ -407,6 +417,38 @@ const SCENARIOS = {
         });
         await new Promise(setImmediate);
         assert.deepEqual([field.options, field.list.notice], [[], "Modèles installés inconnus. Erreur d'Odoo."]);
+    },
+
+    async "a question goes to the model chosen, and to the data without one"() {
+        const { panel, sent, ask } = open(() => answered(UNDERSTOOD, { reponse: "Parce que." }));
+        await new Promise(setImmediate);
+        assert.deepEqual(panel.modelGroups.map(({ label }) => label), ["Prévision", "Agents"]);
+        panel.updateModel("forecast_model:1");
+        await ask("Pourquoi ?");
+        panel.updateTarget("0");
+        await ask("Comment ?");
+        panel.updateModel("algorithm:ppo");
+        await ask("Et lui ?");
+        assert.deepEqual(sent, [
+            { route: "explain", question: "Pourquoi ?", kind: "forecast", key: 7 },
+            { route: "explain", question: "Comment ?", kind: "forecast_model", key: 1 },
+            { route: "explain", question: "Et lui ?", kind: "algorithm", key: "ppo" },
+        ]);
+        assert.equal(panel.state.entries[0].explained, true);
+        panel.updateModel("");
+        await ask(PREVIOUS);
+        assert.equal(sent[3].question_precedente, null); // an explanation is no question understood
+        assert.equal(sent[3].route, undefined);
+    },
+
+    "an answer that could not be written is said so, above its table"() {
+        const unwritten = (extra, preset = false) =>
+            card({ question: PREVIOUS, preset, answer: answered(PREVIOUS, extra).data }).unwritten;
+        assert.match(unwritten({ reponse: null }), /pas pu être rédigée/);
+        assert.equal(unwritten({ reponse: "Il a vendu 3 lampes." }), "");
+        assert.equal(unwritten({ reponse: null, abstained: true }), "");
+        assert.equal(unwritten({ reponse: null }, true), "");
+        assert.equal(unwritten({}), ""); // a service of before
     },
 
     "the chart writes its dates as the table does"() {

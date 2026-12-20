@@ -343,7 +343,7 @@ def test_a_model_not_evaluated_is_told_kept_in_the_registry_and_rewrites_the_que
     body = ask(built, moteur="copilote-local", modele_local=OTHER, **follow_up).json()
     assert (body["model"], body["modele_evalue"]) == (OTHER, False)
     assert body["question_comprise"] == "Quel est le stock en main de la lampe FURN_8888 ?"
-    assert chats(ollama) == [OTHER] * 6  # its rewriting, then its five draws
+    assert chats(ollama) == [OTHER] * 7  # its rewriting, its five draws, then the sentence
     (line,) = built.registry.entries
     assert (line.engine, line.model) == ("copilote-local", OTHER)
 

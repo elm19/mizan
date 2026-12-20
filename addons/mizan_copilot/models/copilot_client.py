@@ -65,6 +65,7 @@ ANSWER_KEYS = {
     "model",
 }
 RECORDS_KEYS = {"answer_id", "fiches", "message", "appel", "latency_s", "engine"}
+EXPLAIN_KEYS = {"answer_id", "reponse", "engine", "model", "latency_s"}
 RECORD_KEYS = {"modele", "id", "titre", "champs", "lignes", "lignes_tronquees"}
 
 
@@ -259,6 +260,36 @@ class MizanCopilotClient(models.AbstractModel):
         if "data" in answer:
             answer["data"]["chart"] = _chart(answer["data"])
             answer["data"]["labels"] = [label(column) for column in answer["data"]["columns"]]
+        return answer
+
+    @api.model
+    def explain_choices(self):
+        """The forecasting models and the agents that can be explained, read in Odoo without the service."""
+        self._check_group()
+        return {"data": self.env["mizan.copilot.explainer"]._choices()}
+
+    @api.model
+    def explain(self, question, kind, key):
+        """The explanation of a model in natural language, written by the service from what Odoo stored of it.
+
+        The facts are read with the rights of the user; with the engine by API, they leave the company, as the
+        settings say.
+        """
+        self._check_group()
+        found = self.env["mizan.copilot.explainer"]._facts(kind, key)
+        engine, local_model = self._choice()
+        body = {
+            "question": question,
+            "sujet": found["subject"],
+            "faits": found["facts"],
+            "user_login": self.env.user.login,
+            "company_ids": sorted(self.env.companies.ids),
+            "moteur": engine,
+            "modele_local": local_model,
+        }
+        answer = self._call("POST", "/v1/explain", _has(EXPLAIN_KEYS), json=body)
+        if "data" in answer:
+            answer["data"] |= {"sujet": found["subject"], "chart": found["chart"]}
         return answer
 
     @api.model

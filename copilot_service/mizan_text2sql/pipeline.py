@@ -233,6 +233,7 @@ class Pipeline:
         examples: The example corpus (``dev.jsonl`` only).
         use_examples, all_views, correct: The three ablations of étape 2.2 (off one step each).
         template: ``prompts.SQL_ONLY`` (default) or ``prompts.REASONING``.
+        extra_rules: Rules added to the prompt by the service, none in the systems evaluated.
         num_predict: The tokens generated; by default 384 for SQL only, 1 024 to reason first (decision 4).
     """
 
@@ -252,6 +253,7 @@ class Pipeline:
         max_corrections: int = MAX_CORRECTIONS,
         num_predict: int | None = None,
         template: str = prompts.SQL_ONLY,
+        extra_rules: Sequence[str] = (),
     ) -> None:
         if template not in prompts.TEMPLATES:
             raise ValueError(f"gabarit inconnu : {template!r}")
@@ -270,6 +272,7 @@ class Pipeline:
         self.max_corrections = max_corrections
         self.num_predict = num_predict
         self.template = template
+        self.extra_rules = tuple(extra_rules)
         self.view_index = ViewIndex(self.descriptions)
         self.example_index = ExampleIndex(self.examples)
         self.last_answer: Answer | None = None
@@ -301,6 +304,7 @@ class Pipeline:
             examples=[(example.question, example.sql) for example in examples],
             descriptions=self.descriptions,
             template=self.template,
+            extra_rules=self.extra_rules,
         )
         trace = Answer(question, tuple(views), tuple(examples))
         self.last_answer = (

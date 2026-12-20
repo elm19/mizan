@@ -43,6 +43,16 @@ DEFAULT_ENGINE = "fonctions-qwen7b-propositions"  # plan CP-01, decisions 6 and 
 API_ENGINES = frozenset({"copilote-api"})  # the engines that send to an API, refused in local mode
 # B and D offer functions to the local model, which must be able to call them (plan CP-02/ODO-08, decision 5).
 FUNCTION_ENGINES = frozenset({"fonctions-qwen7b-propositions", "fonctions-qwen7b", "hybride"})
+# Added to the prompt of the engine by API: the answer is written from the rows, which must hold what it names
+# and what it measures. The draws also agree more often when they give the same columns.
+ANSWER_RULES = (
+    "Quand la question demande un ou plusieurs articles, renvoie dans cet ordre : article, reference, puis la mesure "
+    "demandée ou celle qui les classe (quantité, montant, taux). Pour un fournisseur ou un client : son nom, puis "
+    "la mesure. Aucune autre colonne.",
+    "Une question au singulier sur un maximum ou un minimum (« quel est le plus… », « what is the best… ») attend "
+    "une seule ligne : order by … limit 1. L'article le plus vendu est celui dont la somme de quantite_livree est "
+    "la plus grande.",
+)
 MAX_KEPT = 8  # couples (engine, local model) kept (plan CP-02/ODO-08, decision 7)
 LEXICON_TTL = 600.0  # seconds a lexicon is kept before it is read again (decision 5)
 BUSY_RETRY_AFTER = 30  # seconds a question refused for want of a turn is told to wait (decision 6)
@@ -252,10 +262,19 @@ def _functions(
 
 
 def _copilot(
-    client, run, examples: Sequence[pipeline.Example], model: str, label: str, num_predict: int, tau: float
+    client,
+    run,
+    examples: Sequence[pipeline.Example],
+    model: str,
+    label: str,
+    num_predict: int,
+    tau: float,
+    extra_rules: Sequence[str] = (),
 ) -> confidence.Copilot:
-    """C: the pipeline of CP-02 with ``examples``, five draws (as ``_copilot`` of QR2)."""
-    pipe = pipeline.Pipeline(model, examples, client=client, run=run, num_predict=num_predict)
+    """C: the pipeline of CP-02 with ``examples``, five draws (as ``_copilot`` of QR2, without ``extra_rules``)."""
+    pipe = pipeline.Pipeline(
+        model, examples, client=client, run=run, num_predict=num_predict, extra_rules=extra_rules
+    )
     return confidence.Copilot(pipe, n=systems.N_DRAWS, tau=tau, provider=label)
 
 
@@ -304,7 +323,16 @@ def build_engine(
     if name == "copilote-api":
         if api_client is None:
             raise ValueError("copilote-api demande un client de l'API de Groq, en mode api")
-        system = _copilot(api_client, run, examples, llm.GROQ.model, "groq", llm.NUM_PREDICT_API, tau["groq"])
+        system = _copilot(
+            api_client,
+            run,
+            examples,
+            llm.GROQ.model,
+            "groq",
+            llm.NUM_PREDICT_API,
+            tau["groq"],
+            extra_rules=ANSWER_RULES,
+        )
         return Engine(name, llm.GROQ.model, system)
     lexicon = _QuestionLexicon(lexicons)
     first = _functions(local_client, run, lexicon, local_model, systems.HYBRID_TAU["b"])

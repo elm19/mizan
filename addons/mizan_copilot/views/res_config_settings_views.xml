@@ -48,8 +48,9 @@
                             </div>
                             <div class="alert alert-danger mt-2 mb-0" role="alert"
                                  invisible="mizan_copilot_engine != 'copilote-api'">
-                                Les questions, la description des vues et les exemples sont envoyés à Groq ; aucune
-                                ligne de résultat n'est envoyée.
+                                Les questions, la description des vues et les exemples sont envoyés à Groq. Pour
+                                rédiger la réponse, les 30 premières lignes du résultat le sont aussi ; pour
+                                expliquer un modèle, ses chiffres et ses prévisions.
                             </div>
                         </setting>
                         <setting id="mizan_copilot_local_model" string="Modèle local"

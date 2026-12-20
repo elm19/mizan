@@ -155,6 +155,12 @@ class AskResponse(BaseModel):
         description="La question à laquelle le moteur a répondu : la question posée, ou sa réécriture "
         "d'après question_precedente ; rien pour une question pré-remplie"
     )
+    reponse: str | None = Field(
+        None,
+        description="La réponse en langage naturel, écrite par le modèle d'après les lignes du résultat, dans la "
+        "langue de la question ; rien sur une abstention, pour une question pré-remplie, ou si le modèle n'a pas "
+        "pu l'écrire : le tableau reste la réponse",
+    )
     avertissement: str | None = Field(
         description="Dit que la question précédente n'a pas pu être reprise, et pourquoi ; sinon rien"
     )
@@ -162,6 +168,40 @@ class AskResponse(BaseModel):
         description="La fiche d'Odoo que la question demande, à lire par /v1/records avec une clé de "
         "l'utilisateur (CP-08) : la réponse est alors une abstention, sans ligne au registre ; sinon rien"
     )
+
+
+class ExplainRequest(BaseModel):
+    """A question on a forecasting model or a replenishment agent, with the facts that Odoo stored about it."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "description": "Une question sur un modèle de prévision ou un agent d'approvisionnement, et les faits "
+            "qu'Odoo a enregistrés à son sujet, lus avec les droits de l'utilisateur."
+        },
+    )
+
+    question: Question = Field(description="La question, de 1 à 1 000 caractères")
+    sujet: str = Field(min_length=1, max_length=300, description="Le nom du modèle ou de l'agent")
+    faits: str = Field(min_length=1, max_length=16_000, description="Les faits, en texte")
+    user_login: Login = Field(description="Identifiant de connexion de l'utilisateur d'Odoo")
+    company_ids: list[PositiveId] = Field(
+        min_length=1, max_length=100, description="Sociétés que l'utilisateur peut voir (SEC-02)"
+    )
+    moteur: str | None = Field(None, description="Le moteur, comme pour /v1/ask")
+    modele_local: str | None = Field(None, description="Le modèle d'Ollama, comme pour /v1/ask")
+
+
+class ExplainResponse(BaseModel):
+    """The explanation, in natural language."""
+
+    model_config = ConfigDict(json_schema_extra={"description": "L'explication, en langage naturel."})
+
+    answer_id: str = Field(description="Identifiant de la réponse, à rappeler pour la signaler")
+    reponse: str = Field(description="L'explication, dans la langue de la question")
+    engine: str = Field(description="« explication »")
+    model: str = Field(description="Le modèle qui l'a écrite")
+    latency_s: float = Field(description="Durée de la réponse en secondes, attente du tour comprise")
 
 
 class RecordsRequest(BaseModel):
