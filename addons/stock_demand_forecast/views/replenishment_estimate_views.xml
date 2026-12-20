@@ -53,7 +53,7 @@
                     Every method played the same <t t-out="estimate.days"/> last days of demand, slightly shuffled, <t t-out="estimate.runs"/> times, with the same costs and
                     <t t-if="is_built">the manufacturing delay (<t t-out="'%g' % estimate.delay_days"/> days; an order is a launch of production).</t>
                     <t t-else="">the same delays (<t t-out="'%.1f' % estimate.delay_days"/> days on average).</t>
-                    The Min and the Max were calculated from these same sales, which flatters them. The fair comparison is in Results.
+                    The Min and the Max were calculated from these same sales, which flatters them. The fair comparison is in Reporting &gt; Agents vs Min-Max.
                 </p>
             </t>
         </div>
@@ -131,7 +131,7 @@
         <field name="context">{'search_default_available': 1}</field>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">No cost estimated yet</p>
-            <p>Select products in Decisions &gt; Products and Methods, then click Estimate the Costs: every method is played in the simulator.</p>
+            <p>Select products in Replenishment &gt; Products, then click Estimate the Costs: every method is played in the simulator.</p>
         </field>
     </record>
 

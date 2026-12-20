@@ -281,7 +281,7 @@ class MizanCopilotExplainer(models.AbstractModel):
             facts.append("\nLatest real decisions:")
             facts += [
                 f"- {decision.date}: {decision.state}, decided by {decision.source or 'nobody'}, "
-                f"{decision.quantity:g} {unit} ordered (agent: {decision.agent_qty:g}), {decision.stock:g} in stock, "
+                f"{decision.quantity:g} {unit} {'ordered' if decision.state in ('ordered', 'nothing') else 'proposed, not ordered'} (agent: {decision.agent_qty:g}), {decision.stock:g} in stock, "
                 f"{decision.on_order:g} on order, {decision.expected_demand:.1f} expected a day, vendor delay "
                 f"{decision.lead_days:.1f} days. {decision.message or ''}"
                 for decision in found

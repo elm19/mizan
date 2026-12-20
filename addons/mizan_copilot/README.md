@@ -77,10 +77,9 @@ Après une mise à jour de l'add-on, redémarrer Odoo : la portée est du code, 
 
 Le service rend les colonnes et les valeurs de la requête telles qu'elles sont.
 
-- **Phrase.** Pour une question libre, la carte commence par la réponse en une à trois phrases, dans la langue de la
+- **Phrase.** Pour une question libre ou pré-remplie, la carte commence par la réponse en une à trois phrases, dans la langue de la
   question, rédigée à partir du résultat (`reponse`). Le tableau, le graphique et la requête restent dessous : ils font
-  foi. Si la phrase n'a pas pu être rédigée, la carte le dit et montre le résultat seul. Une question pré-remplie n'a pas
-  de phrase.
+  foi. Si la phrase n'a pas pu être rédigée, la carte le dit et montre le résultat seul.
 - **Confiance.** Pour une réponse du modèle, la carte écrit « 5 essais sur 5 donnent cette réponse. À vérifier avant
   de décider. », d'après le champ `essais` du service (le nombre d'accords est l'arrondi de `confidence × essais`) ; une
   bulle dit comment ils sont comptés. Une abstention écrit « 2 essais sur 5 donnent la même réponse. », puis le message

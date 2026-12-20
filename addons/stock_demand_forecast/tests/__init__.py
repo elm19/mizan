@@ -1,3 +1,4 @@
+from . import test_choice
 from . import test_explicit_flow
 from . import test_flow
 from . import test_planning

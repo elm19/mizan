@@ -6,6 +6,7 @@
                 <span class="fw-bold o_demand_headline" t-out="this.headline"/>
                 <span class="text-muted"><t t-out="this.doneCount"/> / <t t-out="this.state.steps.length"/></span>
             </div>
+            <div t-if="this.skippedText" class="text-muted mb-2" t-out="this.skippedText"/>
             <div class="progress mb-3" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" t-att-aria-valuenow="this.progress">
                 <div class="progress-bar" t-att-class="{ 'progress-bar-striped progress-bar-animated': this.state.status === 'running' }" t-attf-style="width: {{ this.progress }}%"/>
             </div>

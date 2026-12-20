@@ -86,6 +86,7 @@ class DemandForecast(models.Model):
         if rule:
             data['rule'] = {
                 'id': rule.id,
+                'mode': rule.planning_mode,
                 'is_fresh': rule._is_fresh(),
                 'min': rule.product_min_qty,
                 'max': rule.product_max_qty,

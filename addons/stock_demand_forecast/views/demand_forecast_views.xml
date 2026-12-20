@@ -141,7 +141,7 @@
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">No model trained yet</p>
             <p>
-                Choose the Demand Forecast method for a product, then click Train. You can also
+                Choose the Demand Forecast method for a product, then click Compare Models. You can also
                 train models here to compare them before using one.
             </p>
         </field>

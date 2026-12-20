@@ -476,7 +476,7 @@ class TestFlowScreens(PurchasingCommon):
         self.assertIn('3 days of demand', decision)
         self.assertIn('It decided to order', decision)
         self.assertIn('nothing', decision)
-        self.assertIn('request for quotation', order)
+        self.assertIn('asks you to validate', order)
         for record in (rule, self.screw.product_tmpl_id):
             record.invalidate_recordset()
             positions = [str(record.planning_flow).index(title) for title in (
@@ -538,10 +538,10 @@ class TestFlowScreens(PurchasingCommon):
             Overview.get_action('attention')
 
     def test_menus(self):
-        """In the order of the flow, and each with a screen."""
+        """Few of them, and each with a screen."""
         root = self.env.ref('stock_demand_forecast.menu_demand_planning_root')
         self.assertEqual(root.child_id.mapped('name'), [
-            'Overview', 'Demand', 'Suppliers & Costs', 'Decisions', 'Orders', 'Results', 'Configuration'])
+            'Forecast', 'Replenishment', 'Reporting', 'Configuration'])
         for menu in root.child_id:
             self.assertTrue(menu.action or all(menu.child_id.mapped('action')), menu.name)
 

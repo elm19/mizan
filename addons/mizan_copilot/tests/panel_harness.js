@@ -447,7 +447,7 @@ const SCENARIOS = {
         assert.match(unwritten({ reponse: null }), /pas pu être rédigée/);
         assert.equal(unwritten({ reponse: "Il a vendu 3 lampes." }), "");
         assert.equal(unwritten({ reponse: null, abstained: true }), "");
-        assert.equal(unwritten({ reponse: null }, true), "");
+        assert.match(unwritten({ reponse: null }, true), /pas pu être rédigée/); // a question pré-remplie too
         assert.equal(unwritten({}), ""); // a service of before
     },
 

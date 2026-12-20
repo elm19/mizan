@@ -1,40 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <!-- Demand -> Suppliers & Costs -> Decisions -> Orders -> Results -->
-    <menuitem id="menu_demand_planning_root" name="Demand Planning" sequence="141"
+    <!-- What will sell -> what to order -> what it costs. The rest is configuration. -->
+    <menuitem id="menu_demand_planning_root" name="Mizan Buyer" sequence="141"
         groups="stock.group_stock_manager" web_icon="stock_demand_forecast,static/description/icon.png"/>
 
-    <menuitem id="menu_demand_overview" name="Overview" action="action_demand_overview" parent="menu_demand_planning_root" sequence="1"/>
+    <menuitem id="menu_demand_dashboard" name="Forecast" action="action_demand_dashboard" parent="menu_demand_planning_root" sequence="10"/>
 
-    <menuitem id="menu_demand_planning_models" name="Demand" parent="menu_demand_planning_root" sequence="10"/>
-    <menuitem id="menu_demand_dashboard" action="action_demand_dashboard" parent="menu_demand_planning_models" sequence="10"/>
-    <menuitem id="menu_demand_forecast" action="action_demand_forecast" parent="menu_demand_planning_models" sequence="20"/>
-    <menuitem id="menu_demand_forecast_line" action="action_demand_forecast_line" parent="menu_demand_planning_models" sequence="30"/>
-    <menuitem id="menu_demand_forecast_training" action="action_demand_forecast_training" parent="menu_demand_planning_models" sequence="40"/>
+    <menuitem id="menu_demand_decisions" name="Replenishment" parent="menu_demand_planning_root" sequence="20"/>
+    <menuitem id="menu_product_planning" name="Products" action="action_product_planning" parent="menu_demand_decisions" sequence="10"/>
+    <menuitem id="menu_replenishment_decision" name="Agent Decisions" action="action_replenishment_decision" parent="menu_demand_decisions" sequence="20"/>
 
-    <menuitem id="menu_demand_purchasing" name="Suppliers &amp; Costs" parent="menu_demand_planning_root" sequence="20"/>
-    <menuitem id="menu_supplier_lead_time" action="action_supplier_lead_time" parent="menu_demand_purchasing" sequence="10"/>
-    <menuitem id="menu_product_costs" action="action_product_costs" parent="menu_demand_purchasing" sequence="20"/>
-
-    <menuitem id="menu_demand_decisions" name="Decisions" parent="menu_demand_planning_root" sequence="30"/>
-    <menuitem id="menu_product_planning" name="Products and Methods" action="action_product_planning" parent="menu_demand_decisions" sequence="10"/>
-    <menuitem id="menu_replenishment_decision" action="action_replenishment_decision" parent="menu_demand_decisions" sequence="20"/>
-    <menuitem id="menu_replenishment_agent" action="action_replenishment_agent" parent="menu_demand_decisions" sequence="30"/>
-
-    <menuitem id="menu_demand_orders" name="Orders" parent="menu_demand_planning_root" sequence="40"/>
-    <menuitem id="menu_demand_to_order" name="To Order" action="stock.action_replenishment" parent="menu_demand_orders" sequence="10"/>
-    <menuitem id="menu_demand_rfq" name="Requests for Quotation" action="purchase.purchase_rfq" parent="menu_demand_orders" sequence="20"/>
-    <menuitem id="menu_demand_purchase" name="Purchase Orders" action="purchase.purchase_form_action" parent="menu_demand_orders" sequence="30"/>
-    <menuitem id="menu_demand_production" name="Manufacturing Orders" action="mrp.mrp_production_action" parent="menu_demand_orders" sequence="40"/>
-
-    <menuitem id="menu_demand_analysis" name="Results" parent="menu_demand_planning_root" sequence="50"/>
+    <menuitem id="menu_demand_analysis" name="Reporting" parent="menu_demand_planning_root" sequence="30"/>
     <menuitem id="menu_replenishment_estimate" action="action_replenishment_estimate_line" parent="menu_demand_analysis" sequence="10"/>
     <menuitem id="menu_replenishment_comparison" action="action_replenishment_comparison" parent="menu_demand_analysis" sequence="20"/>
-    <menuitem id="menu_replenishment_evaluation_line" action="action_replenishment_evaluation_line" parent="menu_demand_analysis" sequence="30"/>
-    <menuitem id="menu_replenishment_evaluation" action="action_replenishment_evaluation" parent="menu_demand_analysis" sequence="40"/>
 
     <menuitem id="menu_demand_planning_config" name="Configuration" parent="menu_demand_planning_root" sequence="100"/>
     <menuitem id="menu_demand_planning_settings" name="Settings" action="stock.action_stock_config_settings" parent="menu_demand_planning_config" sequence="10"
         groups="base.group_system"/>
     <menuitem id="menu_demand_forecast_model" action="action_demand_forecast_model" parent="menu_demand_planning_config" sequence="20"/>
+    <menuitem id="menu_demand_forecast" action="action_demand_forecast" parent="menu_demand_planning_config" sequence="30"/>
+    <menuitem id="menu_replenishment_agent" action="action_replenishment_agent" parent="menu_demand_planning_config" sequence="40"/>
+    <menuitem id="menu_supplier_lead_time" action="action_supplier_lead_time" parent="menu_demand_planning_config" sequence="50"/>
+    <menuitem id="menu_product_costs" action="action_product_costs" parent="menu_demand_planning_config" sequence="60"/>
 </odoo>

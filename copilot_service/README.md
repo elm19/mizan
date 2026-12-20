@@ -889,7 +889,8 @@ redémarrage. `GET /v1/moteurs` donne ce qui est au choix.
 - **Ollama injoignable** : rien n'est refusé, la question échoue comme avant (503 et sa ligne au registre).
 - **Un moteur est construit au premier usage** d'un couple (moteur, modèle local), puis gardé, huit au plus. Le tour
   reste unique pour tous : le GPU sert un modèle à la fois, et un changement de modèle le recharge.
-- Une question pré-remplie, une requête relue et une fiche ne passent par aucun moteur : le choix est sans effet.
+- La requête d'une question pré-remplie, d'une requête relue ou d'une fiche ne passe par aucun moteur : le choix n'y
+  change rien. Il dit seulement quel modèle rédige la réponse des deux premières.
 
 ### Routes
 
@@ -926,8 +927,10 @@ leurs descriptions en français.
   la ligne, et la réponse à signaler, sont alors celles de `/v1/records`. Un champ
   inconnu est refusé (422) : mettre le service à jour avant l'add-on.
   `reponse` est la réponse en langage naturel (`service/narration.py`), écrite par le modèle du moteur à partir de la
-  requête et des 30 premières lignes ; `null` pour une abstention, une question pré-remplie ou une rédaction en échec :
-  les lignes sont rendues quand même. Avec `copilote-api`, ces lignes partent chez Groq.
+  requête et des 30 premières lignes ; `null` pour une abstention ou une rédaction en échec : les lignes sont rendues
+  quand même. Avec `copilote-api`, ces lignes partent chez Groq. Groq compte les limites par modèle : `qwen/qwen3.8-27b`
+  rédige, puis `openai/gpt-oss-20b` en échec (`narration.API_WRITERS`), et `openai/gpt-oss-120b`, dont les requêtes
+  restent au SQL, en dernier. `/v1/explain` commence par `openai/gpt-oss-120b`.
 - **`POST /v1/explain`** : `question`, `sujet`, `faits` (16 000 caractères au plus, lus par l'add-on avec les droits de
   l'utilisateur), `user_login`, `company_ids`, `moteur` et `modele_local` facultatifs. Le modèle explique un modèle de
   prévision ou un agent d'après ces seuls faits, qui ne sont pas gardés au registre.

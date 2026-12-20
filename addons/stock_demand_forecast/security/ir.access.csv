@@ -31,3 +31,6 @@ access_replenishment_estimate_run_user,replenishment.estimate.run user,replenish
 replenishment_estimate_comp_rule,Replenishment estimate multi-company,replenishment.estimate,,crud,"[('company_id', 'in', company_ids)]"
 replenishment_estimate_line_comp_rule,Replenishment estimate line multi-company,replenishment.estimate.line,,crud,"[('company_id', 'in', company_ids)]"
 replenishment_estimate_run_comp_rule,Replenishment estimate run multi-company,replenishment.estimate.run,,crud,"[('company_id', 'in', company_ids)]"
+access_demand_forecast_choose,demand.forecast.choose,demand.forecast.choose,stock.group_stock_manager,crud,
+access_demand_forecast_choose_line,demand.forecast.choose.line,demand.forecast.choose.line,stock.group_stock_manager,crud,
+access_replenishment_agent_new,replenishment.agent.new,replenishment.agent.new,stock.group_stock_manager,crud,

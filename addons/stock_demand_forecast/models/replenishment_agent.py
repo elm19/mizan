@@ -42,7 +42,7 @@ DEFAULT_SETTINGS = {
 EDITABLE_SETTINGS = {'total_steps': 'total_steps', 'learning_rate': 'learning_rate', 'discount': 'gamma'}
 TRAINING_INPUTS = {'product_id', 'warehouse_id', 'algorithm', 'seed', *EDITABLE_SETTINGS}
 # What the user chooses. Everything else is only written by the trainings.
-EDITABLE_FIELDS = {'active', 'note', *TRAINING_INPUTS}
+EDITABLE_FIELDS = {'active', 'note', 'assign_rule_id', *TRAINING_INPUTS}
 
 
 class ReplenishmentAgent(models.Model):
@@ -284,7 +284,7 @@ class ReplenishmentAgent(models.Model):
         return bool(missing) and _(
             "The agents need Python libraries that are not installed on this server: %(libraries)s. "
             "Run Odoo with the image of the project (docker compose up -d --build), or install "
-            "requirements.txt. The rest of Demand Planning works without them.",
+            "requirements.txt. The rest of Mizan Buyer works without them.",
             libraries=', '.join(missing))
 
     @api.model

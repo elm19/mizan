@@ -60,15 +60,11 @@
                     </div>
                     <div class="content-group mb-2">
                         <div class="fw-bold">Orders decided by the agents</div>
-                        <div class="o_row">
-                            <field name="planning_auto_confirm" class="oe_inline"/>
-                            <label for="planning_auto_confirm" string="Confirm them automatically"/>
-                        </div>
-                        <div class="row" invisible="not planning_auto_confirm">
+                        <div class="row">
                             <label for="planning_auto_confirm_limit" class="col-lg-5 o_light_label"/>
                             <field name="planning_auto_confirm_limit" widget="monetary" options="{'currency_field': 'company_currency_id'}"/>
                         </div>
-                        <p class="text-muted mt-2">Off: they stay requests for quotation. On: those above the maximum amount still wait for a person.</p>
+                        <p class="text-muted mt-2">Each product tells whether its agent only suggests (Orders: Manual) or orders by itself (Auto). Even with Auto, an order above the maximum amount waits for a person. With 0, they all do.</p>
                     </div>
                     <button name="%(stock_demand_forecast.action_demand_forecast_model)d" type="action" string="Forecasting Models" class="btn-link" icon="arrow_forward"/>
                 </setting>

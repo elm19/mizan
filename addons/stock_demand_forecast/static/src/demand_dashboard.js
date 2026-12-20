@@ -5,7 +5,7 @@ import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { Layout } from "@web/search/layout";
 import { standardActionServiceProps } from "@web/webclient/actions/action_plugin";
-import { DemandChart, LearningCurve, formatDate, formatQuantity } from "./demand_forecast_chart";
+import { DemandChart, formatDate, formatQuantity } from "./demand_forecast_chart";
 
 const HISTORIES = {
     day: [
@@ -30,7 +30,7 @@ const DEFAULT_HISTORY = { day: 90, week: 52, month: 0 };
 /** The sales and the predictions of one product at a time. */
 export class DemandDashboard extends Component {
     static template = "stock_demand_forecast.Dashboard";
-    static components = { DemandChart, Layout, LearningCurve, RecordSelector };
+    static components = { DemandChart, Layout, RecordSelector };
     props = useProps(standardActionServiceProps);
 
     setup() {
@@ -53,10 +53,6 @@ export class DemandDashboard extends Component {
 
     get histories() {
         return HISTORIES[this.grain];
-    }
-
-    get curve() {
-        return this.data.chart?.learning_curve || [];
     }
 
     async load({ productId = this.data.product_id, grain = false, forecastId = false } = {}) {
@@ -149,8 +145,25 @@ export class DemandDashboard extends Component {
         );
     }
 
-    /** Opens the training window on the product, then shows the new results. */
-    trainModels() {
+    /** Whether the rule of the product uses a model, that can then be changed from here. */
+    get usesModel() {
+        return this.data.rule?.mode === "forecast";
+    }
+
+    get compareLabel() {
+        return _t("Compare Models");
+    }
+
+    get trainLabel() {
+        return _t("Train Models");
+    }
+
+    /** Opens the comparison, or the training window, on the product, then shows the new results. */
+    async trainModels() {
+        if (this.usesModel) {
+            const action = await this.orm.call("stock.warehouse.orderpoint", "action_choose_model", [[this.data.rule.id]]);
+            return this.action.doAction(action, { onClose: () => this.load() });
+        }
         this.action.doAction("stock_demand_forecast.action_demand_forecast_train", {
             additionalContext: {
                 default_scope: "selection",

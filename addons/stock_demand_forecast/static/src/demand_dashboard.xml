@@ -3,12 +3,12 @@
     <div t-name="stock_demand_forecast.Dashboard" class="o_action o_demand_dashboard">
         <Layout display="{ controlPanel: {} }">
             <t t-set-slot="control-panel-buttons">
-                <button t-if="this.data.product_id" class="btn btn-secondary" t-on-click="() => this.trainModels()">Train Models</button>
+                <button t-if="this.data.product_id" class="btn btn-secondary" t-on-click="() => this.trainModels()" t-out="this.usesModel ? this.compareLabel : this.trainLabel"/>
             </t>
             <div t-if="!this.data.product_ids.length" class="o_view_nocontent">
                 <div class="o_nocontent_help">
                     <p class="o_view_nocontent_smiling_face">Nothing to show yet</p>
-                    <p>Choose a replenishment method for a product, then click Train or Compute.</p>
+                    <p>In Replenishment &gt; Products, choose a method for a product, then click Update.</p>
                 </div>
             </div>
             <div t-else="" class="container-fluid overflow-auto py-3">
@@ -41,6 +41,7 @@
                             <div class="fs-1 fw-bold" t-out="this.percentage(this.data.forecast.accuracy)"/>
                             <div t-out="this.gainText"/>
                             <div class="text-muted" t-out="this.biasText"/>
+                            <a href="#" t-on-click.prevent="() => this.openForecast()">Open the trained model</a>
                         </div>
                     </div>
                     <div t-if="this.next" class="col-12 col-md-4">
@@ -72,7 +73,7 @@
 
                 <div class="row g-3">
                     <div t-if="this.data.models.length" class="col-12 col-xl-6">
-                        <div class="border rounded p-3 bg-view mb-3">
+                        <div class="border rounded p-3 bg-view h-100">
                             <h3>Which model predicts it best?</h3>
                             <table class="table table-hover mb-0 o_demand_models">
                                 <thead><tr><th>Model</th><th class="w-25">Accuracy</th><th/><th>Result</th></tr></thead>
@@ -90,14 +91,11 @@
                                     </tr>
                                 </tbody>
                             </table>
-                            <p class="text-muted small mb-0 mt-2">Click a model to see its predictions. Train Models adds others to the comparison.</p>
+                            <p class="text-muted small mb-0 mt-2">Click a model to see its predictions. <t t-if="this.usesModel">Compare Models trains the others, and lets you use another one.</t><t t-else="">Train Models adds others to the comparison.</t></p>
                         </div>
-                        <div t-if="this.curve.length" class="border rounded p-3 bg-view mb-3">
-                            <h3>How it learnt</h3>
-                            <p class="text-muted mb-1">Error of the agent, or cost of its stock policy, as it was training: the curve goes down while it improves, then flattens.</p>
-                            <LearningCurve t-key="this.state.version" curve="this.curve"/>
-                        </div>
-                        <div t-if="this.data.forecast" class="border rounded p-3 bg-view">
+                    </div>
+                    <div t-if="this.data.forecast" class="col-12 col-xl-6">
+                        <div class="border rounded p-3 bg-view h-100">
                             <h3>Next periods</h3>
                             <table class="table table-sm mb-0">
                                 <thead><tr><th>From</th><th class="text-end">Expected</th><th class="text-end text-nowrap">Likely range</th><th>Why</th></tr></thead>
@@ -110,17 +108,6 @@
                                     </tr>
                                 </tbody>
                             </table>
-                        </div>
-                    </div>
-                    <div class="col-12 col-xl-6">
-                        <div t-if="this.data.rule" class="border rounded p-3 bg-view mb-3">
-                            <h3>Why this quantity to order?</h3>
-                            <div class="o_demand_explanation" t-out="this.data.rule.explanation"/>
-                        </div>
-                        <div t-if="this.data.forecast" class="border rounded p-3 bg-view">
-                            <h3>Why this prediction?</h3>
-                            <div class="o_demand_explanation" t-out="this.data.forecast.explanation"/>
-                            <a href="#" t-on-click.prevent="() => this.openForecast()">Open the trained model</a>
                         </div>
                     </div>
                 </div>

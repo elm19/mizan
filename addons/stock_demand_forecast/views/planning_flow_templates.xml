@@ -46,7 +46,7 @@
             <p t-elif="mode == 'agent' and not rule.planning_agent_id" class="text-danger mb-0">
                 <strong>No agent: nothing will be ordered.</strong>
                 <t t-if="is_built">The agents only decide purchases, and this product is manufactured. Choose Sales History or Demand Forecast.</t>
-                <t t-else="">Train one in Decisions &gt; Agents, then choose it here, or choose another method.</t>
+                <t t-else="">Choose one here, or click Train an Agent.</t>
             </p>
             <t t-elif="mode == 'agent'">
                 <p class="mb-1"><strong>Each day, the agent chooses how much to order.</strong> There is no Min nor Max. It looks at the stock, the orders to receive, the expected demand and the delays, and picks the quantity that cost the least in the long run when it played thousands of simulated days (algorithm: <t t-out="algorithm"/>).</p>
@@ -55,10 +55,10 @@
                     <p class="mb-1">
                         On <t t-out="date(decision.date)"/>, it saw <t t-out="number(decision.stock, 0)"/> <t t-out="uom"/> in stock and <t t-out="number(decision.on_order, 0)"/> on order<t t-if="days_left is not None">: about <strong><t t-out="number(days_left, 0)"/> days of demand</strong>, when a delivery takes <strong><t t-out="number(decision.lead_days, 0)"/> days</strong></t>.
                         <t t-if="decision.source == 'min_max'">The agent would have ordered nothing even with an empty stock, which is not reliable. A safeguard, the Min and Max tuned in the simulator, decided instead: </t>
-                        <t t-else="">It decided to order </t><strong t-out="(number(decision.quantity, 0) + ' ' + uom) if decision.quantity else 'nothing'"/>.
+                        <t t-elif="decision.state in ('suggested', 'refused', 'expired')">It suggested to order </t><t t-else="">It decided to order </t><strong t-out="(number(decision.quantity, 0) + ' ' + uom) if decision.quantity else 'nothing'"/>.
                     </p>
                 </t>
-                <p t-else="" class="mb-1">It has not decided anything yet. It does once a day, or when you click Decide and Order.</p>
+                <p t-else="" class="mb-1">It has not decided anything yet. It does once a day, or when you click Decide Now.</p>
                 <p class="text-muted mb-0">An agent learns from experience: there is no formula to show, only what it saw and what it chose.</p>
             </t>
 
@@ -67,7 +67,7 @@
             </t>
 
             <t t-elif="mode != 'manual' and not rule.planning_updated_on">
-                <p class="mb-0"><strong>Not calculated yet.</strong> Click <t t-out="'Train' if mode == 'forecast' else 'Compute'"/>.</p>
+                <p class="mb-0"><strong>Not calculated yet.</strong> Click Update.</p>
             </t>
 
             <t t-else="">
@@ -80,7 +80,7 @@
                     </ul>
                     <t t-set="original" t-value="(rule.planning_basis or {}).get('original') if uses_costs else None"/>
                     <p t-if="original" class="text-muted mb-1">Without the costs and the real delays, it would be Min <t t-out="number(original['min'], 0)"/> and Max <t t-out="number(original['max'], 0)"/>.</p>
-                    <p t-if="rule.planning_status == 'to_compute'" class="text-warning mb-1">The settings changed since this calculation. Click Compute.</p>
+                    <p t-if="rule.planning_status == 'to_compute'" class="text-warning mb-1">The settings changed since this calculation. Click Update.</p>
                 </t>
             </t>
             <details t-if="mode in ('history', 'forecast') and rule.planning_explanation" class="mt-2">
@@ -94,11 +94,14 @@
         <div>
             <p t-if="mode == 'agent' and not rule.planning_agent_id" class="mb-1">Nothing is ordered until an agent is chosen.</p>
             <p t-elif="mode == 'agent'" class="mb-1">
-                <t t-if="decision.purchase_order_id">Its last order: <strong t-out="decision.purchase_order_id.sudo().name"/>, <t t-out="number(decision.quantity, 0)"/> <t t-out="uom"/> for <t t-out="money(decision.amount)"/><t t-if="decision.purchase_state in ('draft', 'sent', 'to approve')">, <strong>waiting for someone to confirm it</strong></t>.</t>
-                <t t-else="">The agent creates a request for quotation when it decides to order.</t>
+                <t t-if="decision.state == 'suggested'"><strong>Waiting for you:</strong> validate or refuse the <t t-out="number(decision.quantity, 0)"/> <t t-out="uom"/> that it suggests, for about <t t-out="money(decision.amount)"/>. Nothing is ordered before.</t>
+                <t t-elif="decision.state == 'refused'">Its last suggestion was refused: nothing was ordered.</t>
+                <t t-elif="decision.purchase_order_id">Its last order: <strong t-out="decision.purchase_order_id.sudo().name"/>, <t t-out="number(decision.quantity, 0)"/> <t t-out="uom"/> for <t t-out="money(decision.amount)"/><t t-if="decision.purchase_state in ('draft', 'sent', 'to approve')">, <strong>waiting for someone to confirm it</strong></t>.</t>
+                <t t-elif="rule.trigger == 'auto'">The agent orders by itself when it decides to.</t>
+                <t t-else="">When the agent wants to order, it asks you to validate first.</t>
             </p>
             <t t-elif="mode">
-                <p class="mb-1" t-if="rule.qty_to_order &gt; 0"><strong>Order <t t-out="number(rule.qty_to_order, 2)"/> <t t-out="uom"/> now.</strong> <t t-if="rule.trigger == 'auto'">The scheduler creates the order.</t><t t-else="">Confirm it in Orders &gt; To Order.</t></p>
+                <p class="mb-1" t-if="rule.qty_to_order &gt; 0"><strong>Order <t t-out="number(rule.qty_to_order, 2)"/> <t t-out="uom"/> now.</strong> <t t-if="rule.trigger == 'auto'">The scheduler creates the order.</t><t t-else="">Confirm it in Inventory &gt; Replenishment.</t></p>
                 <p class="mb-1" t-else=""><strong>Nothing to order now.</strong> <t t-if="not is_fresh">With what is on order, the stock will be <t t-out="number(rule.qty_forecast, 2)"/>, above the Min.</t></p>
             </t>
             <p t-else="" class="mb-1">Nothing is ordered until a method is chosen.</p>

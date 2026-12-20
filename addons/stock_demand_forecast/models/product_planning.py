@@ -49,7 +49,7 @@ class ProductProduct(models.Model):
              "Sales History: computed from the average of the past sales.\n"
              "Demand Forecast: computed from the sales predicted by a model.\n"
              "Reinforcement Learning: no minimum nor maximum, a trained agent decides each day.\n"
-             "Saving the method does not run anything: click Train or Compute, or wait for the "
+             "Saving the method does not run anything: click Update, or wait for the "
              "next scheduled run. The method applies until you change it.")
     planning_policy = fields.Selection(
         POLICIES, 'Type of Stock', compute='_compute_planning', readonly=False,
@@ -83,10 +83,15 @@ class ProductProduct(models.Model):
         help="The trained agent that decides the orders of this product.")
     planning_decision_id = fields.Many2one(
         'replenishment.decision', 'Last Decision', compute='_compute_planning')
+    planning_suggestion_id = fields.Many2one(
+        'replenishment.decision', 'Suggestion', compute='_compute_planning')
+    planning_suggestion = fields.Char(compute='_compute_planning')
     planning_trigger = fields.Selection(
         [('auto', 'Auto'), ('manual', 'Manual')], 'Orders', compute='_compute_planning', readonly=False,
         help="Auto: the orders are created by the scheduler when the stock falls below the minimum.\n"
-             "Manual: they are suggested on the Replenishment report, for you to confirm.")
+             "Manual: they are suggested on the Replenishment report, for you to confirm.\n"
+             "With Reinforcement Learning, Manual: the agent only suggests, and nothing is ordered until "
+             "you validate it. Auto: the agent orders by itself, up to the maximum amount in the settings.")
     planning_min_qty = fields.Float('Min', digits='Product Unit', compute='_compute_planning', readonly=False)
     planning_max_qty = fields.Float('Max', digits='Product Unit', compute='_compute_planning', readonly=False)
     planning_to_order = fields.Float('To Order', digits='Product Unit', compute='_compute_planning')
@@ -128,9 +133,11 @@ class ProductProduct(models.Model):
             product.planning_rule_id = rule
             for name, rule_name in RULE_FIELDS.items():
                 product[name] = rule[rule_name]
-            product.planning_to_order = sum(rules.get(product._origin, rule).mapped('qty_to_order'))
+            product.planning_to_order = sum(rules.get(product._origin, rule).mapped('qty_to_order')) \
+                + rule.planning_suggestion_id.quantity
             for name in ('planning_updated_on', 'planning_status', 'planning_used_service_level', 'planning_next_run', 'planning_covers_from',
-                         'planning_covers_until', 'planning_explanation', 'planning_decision_id'):
+                         'planning_covers_until', 'planning_explanation', 'planning_decision_id',
+                         'planning_suggestion_id', 'planning_suggestion'):
                 product[name] = rule[name]
             product.planning_warning = rule.planning_mode != 'manual' and rule.planning_warning
             forecasts = rule.demand_forecast_ids if rule.planning_mode == 'forecast' \
@@ -172,6 +179,8 @@ class ProductProduct(models.Model):
 
     @api.onchange('planning_mode')
     def _onchange_planning_mode(self):
+        if self.planning_mode == 'agent' and self._origin.planning_mode != 'agent':
+            self.planning_trigger = 'manual'
         if self.planning_mode == 'agent' and not self.planning_agent_id:
             self.planning_agent_id = self.env['replenishment.agent']._get_default_agent(
                 self._origin, self.planning_rule_id.warehouse_id or self.env['stock.warehouse'].search(
@@ -239,6 +248,8 @@ class ProductProduct(models.Model):
                 for rule in rules:
                     current = rule._convert_to_write({name: rule[name] for name in vals})
                     changes = {name: value for name, value in vals.items() if current[name] != value}
+                    if 'planning_mode' in changes and 'trigger' in vals:
+                        changes['trigger'] = vals['trigger']  # chosen together
                     if changes:
                         rule.write(changes)
             elif 'planning_mode' in vals:
@@ -275,6 +286,12 @@ class ProductProduct(models.Model):
     def action_decide(self):
         """Let the agents of the products decide and order, all of them without a selection."""
         return self._get_planning_rules().action_decide()
+
+    def action_validate_suggestion(self):
+        return self._get_planning_rules().action_validate_suggestion()
+
+    def action_refuse_suggestion(self):
+        return self._get_planning_rules().action_refuse_suggestion()
 
     def action_view_decisions(self):
         return self._get_planning_rules().action_view_decisions()

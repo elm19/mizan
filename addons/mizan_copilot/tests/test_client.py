@@ -61,7 +61,7 @@ class TestRequests(CopilotCase):
         )
 
     def test_ask_with_the_choice_of_the_settings(self):
-        """Plan CP-02/ODO-08, decision 5: the engine and the local model of the settings leave with a free
+        """Plan CP-02/ODO-08, decision 5: the engine and the local model of the settings leave with a
         question, at once and with no other request, for a buyer who cannot read the settings."""
         parameters = self.env["ir.config_parameter"].sudo()
         for engine, model, sent in (
@@ -73,8 +73,9 @@ class TestRequests(CopilotCase):
             parameters.set_str("mizan_copilot.local_model", model)
             self.client().ask(question="Quel stock ?")
             self.assertEqual((self.calls[-1].json["moteur"], self.calls[-1].json["modele_local"]), sent)
+        self.client().ask(preset_id="couverture-stock", product_id=12)  # the engine writes its answer
+        self.assertEqual((self.calls[-1].json["moteur"], self.calls[-1].json["modele_local"]), sent)
         sent_before = len(self.calls)
-        self.client().ask(preset_id="couverture-stock", product_id=12)  # through no engine
         self.client().feedback(ANSWER_ID, "correcte")
         for call in self.calls[sent_before:]:
             self.assertFalse({"moteur", "modele_local"} & call.json.keys())

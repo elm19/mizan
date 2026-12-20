@@ -64,12 +64,12 @@ class TestExplicitFlow(PlanningCommon):
         # Without a selection, all the planned products are run, after a confirmation.
         action = self.env['product.product'].action_train_planning()
         self.assertFalse(action['params']['autostart'])
-        # The replenishment page has the same buttons, whether products are selected or not.
+        # The replenishment page has the same button, whether products are selected or not.
         view = self.env.ref('stock.view_warehouse_orderpoint_tree_editable')
         arch = etree.fromstring(rule.get_view(view.id, 'list')['arch'])
         self.assertEqual(
             arch.xpath("//header/button[@display='always']/@name"),
-            ['action_train_planning', 'action_compute_planning'])
+            ['action_update_planning'])
         self._run(rule)
         self.assertEqual(self.table.planning_status, 'ready')
         self.assertGreater(self.table.planning_min_qty, 0)

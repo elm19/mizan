@@ -24,6 +24,7 @@ class OrdersCommon(PurchasingCommon):
     def setUpClass(cls):
         super().setUpClass()
         cls.company.partner_id.tz = 'Europe/Paris'
+        cls.company.planning_auto_confirm_limit = 0
         cls._create_seller(cls.leg, cls.vendor, price=3, min_qty=5, delay=7)
         cls.agent, cls.leg_agent = cls._create_trained_agent(cls.screw), cls._create_trained_agent(cls.leg)
         cls.wishes = {}
@@ -58,7 +59,7 @@ class OrdersCommon(PurchasingCommon):
         return self.env['stock.warehouse.orderpoint'].create({
             'product_id': agent.product_id.id, 'warehouse_id': self.warehouse.id, 'company_id': self.company.id,
             'location_id': self.warehouse.lot_stock_id.id, 'planning_mode': 'agent', 'planning_agent_id': agent.id,
-            **values})
+            'trigger': 'auto', **values})
 
     def _wish(self, agent, quantity, reliable=True):
         self.wishes[agent.id] = {'quantity': quantity, 'reliable': reliable}
@@ -230,8 +231,7 @@ class TestReplenishmentOrders(OrdersCommon):
     # === Confirmation === #
 
     def test_confirmation(self):
-        self.assertFalse(self.company.planning_auto_confirm)
-        self.company.write({'planning_auto_confirm': True, 'planning_auto_confirm_limit': 200})
+        self.company.write({'planning_auto_confirm_limit': 200})
         self._wish(self.agent, 100)  # 200.00: at the limit
         mails = self.env['mail.mail'].search_count([])
         decision = self._run_job()[self.screw]
@@ -245,7 +245,7 @@ class TestReplenishmentOrders(OrdersCommon):
         self.assertEqual(self.screw.with_context(warehouse_id=self.warehouse.id).qty_available, 100)
 
     def test_above_the_limit(self):
-        self.company.write({'planning_auto_confirm': True, 'planning_auto_confirm_limit': 199.99})
+        self.company.write({'planning_auto_confirm_limit': 199.99})
         self._wish(self.agent, 100)
         decision = self._run_job()[self.screw]
         self.assertEqual(decision.purchase_order_id.state, 'draft')
@@ -258,7 +258,7 @@ class TestReplenishmentOrders(OrdersCommon):
 
     def test_limit_of_the_whole_order(self):
         """Both products are on the same request: 200 + 150 is above 300, though neither is alone."""
-        self.company.write({'planning_auto_confirm': True, 'planning_auto_confirm_limit': 300})
+        self.company.write({'planning_auto_confirm_limit': 300})
         self._wish(self.agent, 100)
         self._wish(self.leg_agent, 50)
         decisions = self._run_job()
@@ -268,14 +268,14 @@ class TestReplenishmentOrders(OrdersCommon):
 
     def test_approval_of_the_managers(self):
         self.company.write({
-            'planning_auto_confirm': True, 'planning_auto_confirm_limit': 1000,
+            'planning_auto_confirm_limit': 1000,
             'po_double_validation': 'two_step', 'po_double_validation_amount': 150})
         self._wish(self.agent, 100)
         self.assertEqual(self._run_job()[self.screw].purchase_order_id.state, 'draft')
 
     def test_request_shared_with_a_person(self):
         """What a person has prepared is not confirmed by the job."""
-        self.company.write({'planning_auto_confirm': True, 'planning_auto_confirm_limit': 10_000})
+        self.company.write({'planning_auto_confirm_limit': 10_000})
         order = self.env['purchase.order'].create({
             'partner_id': self.vendor.id, 'user_id': False,  # the scheduler leaves alone those of a buyer
             'order_line': [Command.create({'product_id': self.table.id, 'product_qty': 1, 'price_unit': 9})]})
@@ -324,7 +324,8 @@ class TestReplenishmentOrders(OrdersCommon):
 
         # Once repaired, the next run of the day orders what is missing, and only that.
         decisions = self._run_job()
-        self.assertEqual((decisions[self.screw].state, decisions[self.screw].message), ('ordered', False))
+        self.assertEqual(decisions[self.screw].state, 'ordered')
+        self.assertNotIn('division by zero', decisions[self.screw].message)
         self.assertFalse(self.rule.planning_warning)
         self.assertEqual(sorted(self._get_orders().order_line.mapped('product_qty')), [100, 100])
 
@@ -341,7 +342,7 @@ class TestReplenishmentOrders(OrdersCommon):
         self.assertEqual(self._run_job()[self.screw].state, 'failed')
 
     def test_order_that_cannot_be_confirmed(self):
-        self.company.write({'planning_auto_confirm': True, 'planning_auto_confirm_limit': 10_000})
+        self.company.write({'planning_auto_confirm_limit': 10_000})
         self._wish(self.agent, 100)
 
         def refuse(order):
@@ -361,6 +362,9 @@ class TestReplenishmentOrders(OrdersCommon):
             form.planning_mode = 'agent'
             self.assertEqual(form.planning_agent_id, better)  # the cheapest one, unless another is chosen
             form.planning_agent_id = self.agent
+            self.assertEqual(form.planning_trigger, 'manual')
+            form.planning_trigger = 'auto'
+        self.assertEqual(self.rule.trigger, 'auto')
         self.assertEqual((self.rule.planning_mode, self.rule.planning_agent_id), ('agent', self.agent))
         self._wish(self.agent, 100)
         action = self.screw.with_user(self.user).action_decide()
@@ -413,13 +417,129 @@ class TestReplenishmentOrders(OrdersCommon):
 
     def test_settings(self):
         with Form(self.env['res.config.settings']) as form:
-            self.assertFalse(form.planning_auto_confirm)
-            form.planning_auto_confirm = True
-            self.assertEqual(form.planning_auto_confirm_limit, 1000)
+            self.assertEqual(form.planning_auto_confirm_limit, 0)
             form.planning_auto_confirm_limit = 750
         form.record.execute()
-        self.assertEqual(
-            (self.company.planning_auto_confirm, self.company.planning_auto_confirm_limit), (True, 750))
+        self.assertEqual(self.company.planning_auto_confirm_limit, 750)
+
+
+@tagged('post_install', '-at_install')
+class TestSuggestions(OrdersCommon):
+    """With Orders on Manual, the agent suggests and a person validates."""
+
+    def setUp(self):
+        super().setUp()
+        self.rules.trigger = 'manual'
+        self.company.planning_auto_confirm_limit = 10_000  # only for the automatic orders
+        self.buyer = new_test_user(
+            self.env, 'buyer', groups='stock.group_stock_user,purchase.group_purchase_user',
+            company_id=self.company.id, company_ids=[Command.set(self.company.ids)])
+
+    def _suggest(self, quantity=100):
+        self._wish(self.agent, quantity)
+        return self._run_job()[self.screw][0]
+
+    def test_validate(self):
+        decision = self._suggest()
+        self.assertEqual((decision.state, decision.quantity, decision.amount), ('suggested', 100, 200))
+        self.assertFalse(decision.purchase_order_id)
+        self._run_job()
+        self.assertFalse(self._get_orders())
+        self.assertEqual((self.screw.planning_suggestion_id, self.screw.planning_to_order), (decision, 100))
+        self.assertIn('100', self.screw.planning_suggestion)
+
+        # More than the maximum amount of the automatic orders: here, a person has agreed.
+        self.company.planning_auto_confirm_limit = 1
+        action = self.screw.with_user(self.buyer).action_validate_suggestion()
+        self.assertEqual(action['params']['type'], 'success')
+        order = decision.purchase_order_id
+        self.assertEqual((decision.state, order.state, order.order_line.product_qty), ('ordered', 'purchase', 100))
+        self.assertEqual((decision.amount, decision.answered_by_id), (200, self.buyer))
+        self.env.invalidate_all()
+        self.assertFalse(self.screw.planning_suggestion_id)
+        self.assertIs(self.screw.planning_suggestion, False)
+        # Neither a second click nor the job orders again.
+        with self.assertRaisesRegex(UserError, 'already answered'):
+            decision.with_user(self.buyer).action_validate()
+        self._run_job()
+        self.assertEqual(self._get_orders(), order)
+
+    def test_refuse(self):
+        decision = self._suggest()
+        decision.with_user(self.buyer).action_refuse()
+        self._run_job()
+        self.assertEqual((decision.state, decision.answered_by_id), ('refused', self.buyer))
+        self.assertFalse(self._get_orders())
+        with self.assertRaises(UserError):
+            decision.with_user(self.buyer).action_validate()
+
+    def test_newer_decision_replaces(self):
+        old = self._suggest()
+        with self._at(1):
+            new = self._suggest(50)
+        self.assertEqual((old.state, new.state, new.on_order), ('expired', 'suggested', 0))
+        (old + new).with_user(self.buyer).action_validate()
+        self.assertEqual(self._get_orders().order_line.mapped('product_qty'), [50])
+
+    def test_other_method(self):
+        decision = self._suggest()
+        self.rule.planning_mode = 'manual'
+        self.assertEqual(decision.state, 'expired')
+        # Coming back to an agent never makes it order by itself without asking for it.
+        self.rule.trigger = 'auto'
+        self.rule.write({'planning_mode': 'agent', 'planning_agent_id': self.agent.id})
+        self.assertEqual(self.rule.trigger, 'manual')
+
+    def test_several_products(self):
+        self._wish(self.leg_agent, 50)
+        self._suggest()
+        decisions = self._run_job()
+        (decisions[self.screw] + decisions[self.leg]).with_user(self.buyer).action_validate()
+        order = self._get_orders()
+        self.assertEqual((len(order), order.state, order.amount_untaxed), (1, 'purchase', 350))
+
+    def test_request_with_something_else(self):
+        """Validating one product does not confirm what nobody has validated."""
+        self.leg_rule.trigger = 'auto'
+        self.company.planning_auto_confirm_limit = 0
+        self._wish(self.leg_agent, 50)
+        decision = self._suggest()
+        action = decision.with_user(self.buyer).action_validate()
+        self.assertEqual((action['params']['type'], decision.purchase_order_id.state), ('warning', 'draft'))
+        self.assertIn('something else', decision.message)
+
+    def test_approval_of_a_manager(self):
+        self.company.write({'po_double_validation': 'two_step', 'po_double_validation_amount': 150})
+        decision = self._suggest()
+        decision.with_user(self.buyer).action_validate()
+        self.assertEqual(decision.purchase_order_id.state, 'to approve')
+
+    def test_unit_of_the_vendor(self):
+        self.seller.write({'uom_id': self.dozen.id, 'min_qty': 1, 'price': 24})
+        decision = self._suggest(30)
+        self.assertEqual((decision.quantity, decision.amount), (36, 72))
+        decision.with_user(self.buyer).action_validate()
+        self.assertEqual((decision.amount, decision.purchase_line_id.product_qty), (72, 3))
+
+    def test_rights(self):
+        decision = self._suggest()
+        for action in ('action_validate', 'action_refuse'):
+            with self.subTest(action), self.assertRaises(AccessError):
+                getattr(decision.with_user(self.user), action)()
+        self.assertEqual(decision.state, 'suggested')
+
+    def test_screens(self):
+        self._suggest()
+        self.assertIn('Waiting for you', str(self.screw.planning_flow))
+        # The app is for the managers of the stock; those who may also purchase can validate.
+        self.user.group_ids += self.env.ref('purchase.group_purchase_user')
+        for record, view in (
+            (self.rule, 'stock.view_warehouse_orderpoint_form'),
+            (self.screw, 'stock_demand_forecast.product_normal_form_view'),
+            (self.screw.product_tmpl_id, 'product.product_template_only_form_view'),
+        ):
+            arch = self.env[record._name].with_user(self.user).get_views([(self.env.ref(view).id, 'form')])
+            self.assertIn('action_validate_suggestion', arch['views']['form']['arch'])
 
 
 @needs_libraries
@@ -452,8 +572,9 @@ class TestReplenishmentFullPath(PurchasingCommon):
             agent._cron_run_trainings()
             self.assertEqual(agent.state, 'trained', agent.error)
 
-            self.screw.write({'planning_mode': 'agent', 'planning_agent_id': agent.id})
-            self.company.write({'planning_auto_confirm': True, 'planning_auto_confirm_limit': 1_000_000})
+            self.screw.write({
+                'planning_mode': 'agent', 'planning_agent_id': agent.id, 'planning_trigger': 'auto'})
+            self.company.write({'planning_auto_confirm_limit': 1_000_000})
             self.env['stock.warehouse.orderpoint']._cron_order_from_agents()
             self.env['stock.warehouse.orderpoint']._cron_order_from_agents()
         decision = self.env['replenishment.decision'].search([('product_id', '=', self.screw.id)])

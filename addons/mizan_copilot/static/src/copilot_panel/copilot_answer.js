@@ -55,10 +55,10 @@ export class CopilotAnswer extends Component {
         );
     }
 
-    /** Why there is no sentence above the table of a free question; a service of before says nothing of it. */
+    /** Why there is no sentence above the table; a service of before says nothing of it. */
     get unwritten() {
-        const { answer, preset } = this.props.entry;
-        return !preset && !answer.abstained && answer.reponse === null
+        const { answer } = this.props.entry;
+        return !answer.abstained && answer.reponse === null
             ? "La réponse n'a pas pu être rédigée : voici le résultat."
             : "";
     }

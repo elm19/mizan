@@ -16,5 +16,6 @@ from . import product_planning
 from . import replenishment_estimate
 from . import replenishment_monthly
 from . import planning_flow
+from . import planning_choice
 from . import demand_overview
 from . import stock_orderpoint_component

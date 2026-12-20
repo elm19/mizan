@@ -1,4 +1,4 @@
-# Demand Planning for Odoo 20
+# Mizan Buyer for Odoo 20
 
 One question: **how much should I order, and what will it cost me?** The application always answers it in the same order:
 
@@ -46,8 +46,8 @@ Open http://localhost:8069. In a new database, the login is `admin` and the pass
 
 A new database has no trained agent. To get them:
 
-1. **Demand Planning > Decisions > Agents > New**: choose a component (code `DEMO-COMP-…`) and an algorithm, then click **Train**.
-   One agent takes about 1 to 2 minutes, in the background.
+1. **Replenishment > Products**: give a component (code `DEMO-COMP-…`) the method *Reinforcement Learning*, then click **Train an Agent**.
+   One agent takes about 1 to 2 minutes, in the background, and is given to the product when it is ready.
 2. To compare, train DQN **and** PPO for the same component. Select them in the list and click **Evaluate**. Each component is trained again
    with 4 other seeds and simulated 300 times: about 15 minutes with 10 at once on 12 cores. By default, 3 run at a time.
 
@@ -55,49 +55,52 @@ A new database has no trained agent. To get them:
 
 | Menu | Content |
 |---|---|
-| **Overview** | the five steps, what each method uses, what needs attention today |
-| **Demand** | forecasts against sales, trained models, training runs |
-| **Suppliers & Costs** | real delay of each vendor; storage, stockout and order costs |
-| **Decisions** | the method of each product, the decisions of the agents, the agents |
-| **Orders** | what is below its Min, requests for quotation, purchase and manufacturing orders |
-| **Results** | estimated cost of each method, Agents vs Min-Max, all the figures |
-| **Configuration** | defaults of the company, forecasting models |
+| **Forecast** | one product at a time: sales, predictions, accuracy, quantity to order |
+| **Replenishment** | the method and the quantities of each product; the decisions of the agents |
+| **Reporting** | estimated cost of each method; Agents vs Min-Max |
+| **Configuration** | defaults of the company, forecasting models, trained models, agents, vendor delays, costs |
 
-The **Replenishment** tab of a product follows the same order: expected demand, vendor delay and costs, decision and why, order, cost.
+The orders are where Odoo puts them: Inventory > Replenishment, Purchase and Manufacturing. The **Replenishment** tab of a product shows the
+method, its result, why, and what it costs.
 
 ## Daily use
 
-- **Choose the method**: Decisions > Products and Methods, or the Replenishment tab of the product. Then click **Train** or **Compute**.
+- **Choose the method**: Replenishment > Products, or the Replenishment tab of the product. Then click **Update**: it trains and
+  computes only what is missing or out of date.
+- **Choose the forecasting model**: **Compare Models** shows the accuracy of the models already trained. Use one of them as it is, train another type,
+  or **Train All and Use the Best**.
+- **Create an agent**: **Train an Agent** on the product. By default it trains PPO and DQN and keeps the cheapest. The product must have a vendor.
 - **Use the costs and the real delays**: an option of the product, for Sales History and Demand Forecast. Off by default; the default of the
   company is in Configuration > Settings.
 - **Compare the costs**: **Estimate the Costs** plays every available method in the simulator, in the background. It is an estimate of today's settings. The
-  fair comparison, on months that followed the calculations, is in Results > Agents vs Min-Max.
+  fair comparison, on months that followed the calculations, is in Reporting > Agents vs Min-Max.
 - **Recommended method**: in the second tab of that screen and on the product. The application never changes a method by itself.
-- **Orders of the agents**: a scheduled action decides every day at 3:00. **Decide and Order** does the same at once. A product is ordered at most
+- **Orders of the agents**: a scheduled action decides every day at 3:00. **Decide Now** does the same at once. An agent decides at most
   once a day, and the Min/Max scheduler of Odoo leaves these products alone.
-- **Automatic confirmation**: Configuration > Settings. Off by default; above the maximum amount, a person must confirm.
+- **Manual or automatic orders**: the field **Orders** of each product. *Manual* (default): the agent only suggests; click **Validate** to create and
+  confirm the purchase order, or **Refuse**. A suggestion that nobody answers is replaced by the next decision. *Auto*: the agent creates and confirms
+  the order by itself. Above the maximum amount of Configuration > Settings, the order still waits for a person in Purchase.
 - **Stop the agents**: give the product another method. To stop them all, archive the scheduled action *Demand Planning: daily decisions and orders of the
   agents* (Settings > Technical > Scheduled Actions, in developer mode).
 
 ## Demo in 5 minutes
 
-For the database `db`, with its trained agents, its two comparisons, and the orders P00157 and P00158. It follows the five steps.
+For the database `db`, with its trained agents, its two comparisons, and the orders P00157 and P00158.
 
 | Time | Where to click | What to show |
 |---|---|---|
-| 0:00 | **Overview** | One question, five steps, four methods from the simplest to the smartest. The table shows what each one uses. |
-| 0:40 | **Demand > Forecast vs Sales** | Step 1: the sales, and what the model predicts. A component inherits the demand of the products that contain it. |
-| 1:10 | **Suppliers & Costs > Vendor Delays** | Step 2: Global Parts promises 10 days and takes about 16. The original formula believed the promise. |
-| 1:35 | **Decisions > Products and Methods**, open *Steel Stand Leg*, tab **Replenishment** | Step 3, a calculated method: the five blocks, the Min and the Max, what the costs and the real delays changed. |
-| 2:10 | Open *Cabinet Lock*, same tab | The same five blocks with an agent: what it saw, what was decided, and the safety net that replaced it that day. |
-| 2:45 | **Orders > Purchase Orders**, P00157 then P00158 | Step 4: one was confirmed automatically; the other was above the limit of 4,000 and waits for a person. |
-| 3:10 | **Results > Agents vs Min-Max** | Step 5, first evaluation: 6 months that no policy had seen. The agents cost 42% to 44% less than a Min-Max tuned once. |
+| 0:00 | **Forecast**, product *Filing Cabinet*, period **Monthly** | The app predicts what will sell, then says what to order. The sales, the predictions, and how close they were on months hidden from the model. |
+| 0:50 | Same screen, **To order now** | From the prediction to a quantity: the Min, the Max, and what to order today. |
+| 1:15 | **Replenishment > Products** | One line per product: its method, its stock, what to order. |
+| 1:35 | In the list, **Details** of *Steel Stand Leg* | A calculated method: the Min and the Max, and in **Explanation** how they were obtained. |
+| 2:10 | **Replenishment > Agent Decisions** | The other way: an agent that chooses a quantity each day. What it saw, what it decided, the order it created. |
+| 2:45 | Open the decisions of P00157 then P00158 | One order was confirmed automatically; the other was above the limit of 4,000 and waits for a person. |
+| 3:10 | **Reporting > Agents vs Min-Max** | First evaluation: 6 months that no policy had seen. The agents cost 42% to 44% less than a Min-Max tuned once. |
 | 3:40 | Tab **Every Method, Recalculated Monthly** | The honest follow-up: with the costs and the real delays, the simple methods close most of the gap. The notice says why it is not a blind test. |
-| 4:15 | Click *Steel Tube* in the last table | Recalculated every month, Sales History with the costs does as well as PPO: 1.82 against 1.88 a day. |
-| 4:35 | **All Products**, table **Recommended method** | A simple method for 8 components, an agent for 2, each with its reason. Nothing changes automatically. |
+| 4:15 | Table **Recommended method** | A simple method for 8 components, an agent for 2, each with its reason. Nothing changes automatically. |
 
-Do not click **Train** or **Evaluate** on an agent during the demo: a new training replaces the agent that was evaluated. **Decide and Order** creates real
-requests for quotation.
+Do not click **Train** or **Evaluate** on an agent during the demo: a new training replaces the agent that was evaluated. **Decide Now** and
+**Validate** create real orders.
 
 ## Tests
 
@@ -115,7 +118,8 @@ docker exec odoo20 /entrypoint.sh odoo -d test_rl --no-http -p 8075 --max-cron-t
 docker exec odoo20-db dropdb -U odoo --force test_rl
 ```
 
-The last lines must say `0 failed, 0 error(s)`: 185 tests. It takes about 6 minutes. Do not restart `odoo20` meanwhile: the tests run
+The last lines must say `0 failed, 0 error(s)`: 207 tests. It takes about 6 minutes. Known exception:
+`test_stock_is_limited_by_the_shelf_life` can fail by one unit (129 instead of 130). Do not restart `odoo20` meanwhile: the tests run
 inside it and would stop halfway. While `test_rl` exists, http://localhost:8069 asks which database to use.
 
 Add `-u stock_demand_forecast` after changing a field or a view. Only the path from the decision to the received order:

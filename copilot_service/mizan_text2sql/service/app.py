@@ -18,8 +18,8 @@ exception reaches a response.
 Engine and local model (plan CP-02/ODO-08): Odoo names those of its Settings with each question, and
 ``offer.py`` refuses (422) what the server does not allow or Ollama does not have, before the turn and
 without a model nor a line. The engine of the couple is built at its first use and kept; the turn is the
-same for all. What passes through no engine, a question pré-remplie, a reviewed query or a record, ignores
-both fields.
+same for all. What passes through no engine, a question pré-remplie, a reviewed query or a record, is answered
+whatever both fields say; they only name the model that writes the sentence of the first two.
 
 Follow-up questions (plan CP-01, lot 2, decisions 12 to 14): when the panel gives the last question understood
 (``context.question_precedente``), the local model first writes the new one in full, within the same turn; the
@@ -40,7 +40,7 @@ refusal of Odoo is an answer; a failure is a 502, with a short message. The key 
 line.
 
 Answers in natural language (``narration.py``): the model that the question chose writes the answer from the rows
-(``reponse``), within a turn of its own; a failure leaves it empty, and the rows stay the answer. ``/v1/explain``
+(``reponse``), a question pré-remplie included; a failure leaves it empty, and the rows stay the answer. ``/v1/explain``
 writes the explanation of a forecasting model or of an agent from the facts that Odoo sends. Neither the sentence
 nor the facts go to the registry.
 
@@ -51,6 +51,7 @@ the service answers 503 and gives no answer. ``/v1/feedback`` writes a report to
 its corrected query by the sandbox, never run (422 if it breaks a rule, 404 for an unknown answer).
 """
 
+import contextlib
 import datetime as dt
 import hmac
 import logging
@@ -212,9 +213,11 @@ class Service:
         if self.narrator is None or response.abstained:
             return None
         try:
-            # checked again: a reviewed query reads neither the engine nor the local model
+            # checked again: a reviewed query and a question pré-remplie read neither the engine nor the local model
             engine, model = self.choices.check(body.moteur, body.modele_local, self.settings.engine)
-            with self.turn.hold():
+            # the turn keeps the local model for one question at a time; an API does not need it
+            api = engine in engines.API_ENGINES
+            with contextlib.nullcontext() if api else self.turn.hold():
                 return self.narrator.answer(
                     question,
                     response.sql,
@@ -223,7 +226,7 @@ class Service:
                     response.truncated,
                     engine=engine,
                     local_model=model,
-                )
+                ).text
         except (offer.InvalidChoice, engines.Busy, llm.LlmError) as error:
             logger.warning("réponse non rédigée : %s", type(error).__name__)
             return None
@@ -268,15 +271,19 @@ def build_service(settings: Settings | None = None) -> Service:
     applied = answers.migrate()
     logger.info("registre à jour, %d migration(s) appliquée(s)", len(applied))
     run = engines.Sandbox(settings.dsn)
-    api_client = None
+    api_client, writer_clients = None, {}
     if settings.mode == "api":  # S3: the keys alternate on a 429, then a 503 (decision 11)
         journal = llm.Journal(settings.sec06_journal)
-        if settings.api_wait:  # a short 429 is waited out (MIZAN_COPILOT_API_WAIT)
-            api_client = engines.PatientApiClient(
-                llm.GROQ, max_wait=settings.api_wait, mode=settings.mode, journal=journal
-            )
-        else:
-            api_client = llm.ApiClient(llm.GROQ, mode=settings.mode, journal=journal)
+
+        def by_api() -> llm.ApiClient:
+            if settings.api_wait:  # a short 429 is waited out (MIZAN_COPILOT_API_WAIT)
+                return engines.PatientApiClient(
+                    llm.GROQ, max_wait=settings.api_wait, mode=settings.mode, journal=journal
+                )
+            return llm.ApiClient(llm.GROQ, mode=settings.mode, journal=journal)
+
+        api_client = by_api()
+        writer_clients = {model: by_api() for model in narration.API_WRITERS}
     local_client = llm.Client(settings.ollama_host)
     lexicons = engines.Lexicons(run)  # the same articles whatever the engine, read within the turn
     examples = corrections.with_examples(systems.dev_examples(), reviewed)
@@ -302,7 +309,7 @@ def build_service(settings: Settings | None = None) -> Service:
         reviewed=corrections.served(reviewed),
         kept=kept,
         choices=offer.Offer(settings.mode, llm.Client(settings.ollama_host, timeout=offer.OLLAMA_TIMEOUT)),
-        narrator=narration.Narrator(local_client, api_client),
+        narrator=narration.Narrator(local_client, api_client, writer_clients),
     )
 
 
@@ -703,9 +710,8 @@ def create_app(factory: Callable[[], Service] = build_service) -> FastAPI:
             understood=understood,
             draws=found.draws,
         )
-        if body.preset_id is None:
-            response.reponse = service.tell(body, understood.question, response)
-            response.latency_s = round(time.perf_counter() - start, 3)
+        response.reponse = service.tell(body, question if understood is None else understood.question, response)
+        response.latency_s = round(time.perf_counter() - start, 3)
         _record(
             service,
             entry(
@@ -758,10 +764,13 @@ def create_app(factory: Callable[[], Service] = build_service) -> FastAPI:
             )
 
         def write() -> str:
+            nonlocal model
             with service.turn.hold():
-                return service.narrator.explain(
+                told = service.narrator.explain(
                     body.question, body.sujet, body.faits, engine=engine, local_model=local_model
                 )
+            model = told.model
+            return told.text
 
         text = _answered(service, write, entry, start)
         latency = round(time.perf_counter() - start, 3)

@@ -130,6 +130,25 @@ class TestReplenishmentAgent(AgentCommon):
 @tagged('post_install', '-at_install')
 class TestReplenishmentAgentTraining(AgentCommon):
 
+    def test_train_from_the_rule(self):
+        """From a product without an agent to a product that uses one, as a user does it."""
+        rule = self.env['stock.warehouse.orderpoint'].create({
+            'product_id': self.screw.id, 'warehouse_id': self.warehouse.id, 'company_id': self.company.id,
+            'location_id': self.warehouse.lot_stock_id.id, 'planning_mode': 'agent'})
+        settings = {name: {**values, 'total_steps': 300} for name, values in replenishment_agent.DEFAULT_SETTINGS.items()}
+        with patch.object(replenishment_agent, 'DEFAULT_SETTINGS', settings):
+            wizard = self.env['replenishment.agent.new'].with_user(self.user).with_context(
+                rule.with_user(self.user).action_new_agent()['context']).create({})
+            wizard.action_train()
+            agents = self.env['replenishment.agent'].search([('assign_rule_id', '=', rule.id)])
+            self.assertEqual(len(agents), 2)
+            self._run_agents()
+            self._wait(agents)
+            self._run_agents()
+        self.assertEqual(agents.mapped('state'), ['trained'] * 2, agents.mapped('error'))
+        self.assertEqual(rule.planning_agent_id, agents.sorted('cost')[0])
+        self.assertTrue(rule.planning_agent_id._decide()[rule.planning_agent_id]['state'])
+
     def test_train_and_decide(self):
         agents = self._create_agent(seed=1) + self._create_agent(seed=1) + self._create_agent(algorithm='dqn')
         agents.action_train()

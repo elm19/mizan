@@ -38,6 +38,12 @@ export class DemandTraining extends Component {
         return this.state.steps.filter((step) => step.status === "failed").length;
     }
 
+    /** The products left out since nothing changed for them. */
+    get skippedText() {
+        const { skipped } = this.props.action.params;
+        return skipped ? _t("%s product(s) already up to date were left out.", skipped) : "";
+    }
+
     get trainCount() {
         return this.state.steps.filter((step) => step.kind === "train").length;
     }
@@ -56,6 +62,9 @@ export class DemandTraining extends Component {
                 });
             case "running": {
                 const step = this.state.steps.find((step) => step.status === "running");
+                if (step?.kind === "choose") {
+                    return _t("Comparing the models of %s...", step.title);
+                }
                 return step?.kind === "train"
                     ? _t("Training on the sales of %s...", step.title)
                     : _t("Computing the quantities of %s...", step?.title || "");

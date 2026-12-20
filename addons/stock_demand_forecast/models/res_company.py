@@ -50,12 +50,9 @@ class ResCompany(models.Model):
         'Cost per Order', compute='_compute_planning_costs', inverse='_inverse_planning_order_cost',
         help="Fixed cost of a purchase order, whatever its quantity.")
 
-    planning_auto_confirm = fields.Boolean(
-        'Confirm the Orders of the Agents',
-        help="Otherwise, they stay requests for quotation until a person confirms them.")
     planning_auto_confirm_limit = fields.Monetary(
         'Maximum Amount', default=1000.0,
-        help="Total amount of an order above which a person must confirm it.")
+        help="Total amount above which a person must confirm an order that an agent made by itself.")
 
     _planning_auto_confirm_limit_positive = models.Constraint(
         'CHECK (planning_auto_confirm_limit >= 0)',

@@ -63,7 +63,8 @@ class AskRequest(BaseModel):
     moteur: str | None = Field(
         None,
         description="Le moteur qui répond, un nom de /v1/moteurs ; par défaut, MIZAN_COPILOT_ENGINE. Sans "
-        "effet sur une question pré-remplie, une requête relue ou une fiche, qui ne passent par aucun moteur",
+        "effet sur la requête d'une question pré-remplie, d'une requête relue ou d'une fiche, qui ne passent par "
+        "aucun moteur ; il rédige la réponse des deux premières",
     )
     modele_local: str | None = Field(
         None,
@@ -158,8 +159,8 @@ class AskResponse(BaseModel):
     reponse: str | None = Field(
         None,
         description="La réponse en langage naturel, écrite par le modèle d'après les lignes du résultat, dans la "
-        "langue de la question ; rien sur une abstention, pour une question pré-remplie, ou si le modèle n'a pas "
-        "pu l'écrire : le tableau reste la réponse",
+        "langue de la question ; rien sur une abstention, ou si le modèle n'a pas pu l'écrire : le tableau reste "
+        "la réponse",
     )
     avertissement: str | None = Field(
         description="Dit que la question précédente n'a pas pu être reprise, et pourquoi ; sinon rien"

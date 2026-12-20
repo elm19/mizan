@@ -10,7 +10,6 @@ import { useService } from "@web/core/utils/hooks";
 import { formatFloat } from "@web/core/utils/numbers";
 import { Layout } from "@web/search/layout";
 import { standardActionServiceProps } from "@web/webclient/actions/action_plugin";
-import { formatQuantity } from "./demand_forecast_chart";
 
 const { DateTime } = luxon;
 
@@ -129,9 +128,7 @@ export class ReplenishmentComparison extends Component {
     setup() {
         this.orm = useService("orm");
         this.action = useService("action");
-        this.formatQuantity = formatQuantity;
         this.formatMoney = this.formatMoney.bind(this);
-        this.formatWholeMoney = this.formatWholeMoney.bind(this);
         this.formatRate = this.formatRate.bind(this);
         this.state = proxy({ data: { products: [], rows: [] }, version: 0 });
         const { productId = false, monthly = false } = this.props.state || {};
@@ -168,10 +165,6 @@ export class ReplenishmentComparison extends Component {
         return this.data.products.map(({ id }) => id);
     }
 
-    get labels() {
-        return this.data.rows.map(({ label }) => label);
-    }
-
     /** The policies that cost many times the Min-Max would make the bars of the others unreadable. */
     get isFar() {
         const reference = this.data.rows.find(({ verdict }) => verdict === "reference");
@@ -200,16 +193,6 @@ export class ReplenishmentComparison extends Component {
             { label: _t("Stockouts"), color: STOCKOUT_COLOR, values: rows.map((row) => row.stockout) },
             { label: _t("Orders"), color: ORDER_COLOR, values: rows.map((row) => row.ordering) },
         ];
-    }
-
-    get missedSeries() {
-        const values = this.data.rows.map((row) => 1 - row.served);
-        return [{ label: _t("Demand not served"), color: STORAGE_COLOR, values }];
-    }
-
-    get stockSeries() {
-        const values = this.data.rows.map((row) => row.stock_value);
-        return [{ label: _t("Average value of the stock"), color: STORAGE_COLOR, values }];
     }
 
     get agents() {
@@ -246,10 +229,6 @@ export class ReplenishmentComparison extends Component {
 
     formatMoney(value) {
         return formatCurrency(value, this.data.currency_id);
-    }
-
-    formatWholeMoney(value) {
-        return formatCurrency(value, this.data.currency_id, { digits: [16, 0] });
     }
 
     formatRate(value) {

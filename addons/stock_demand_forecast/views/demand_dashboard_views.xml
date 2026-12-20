@@ -2,7 +2,7 @@
 <odoo>
     <!-- One product at a time: adding up the demand of different products means nothing. -->
     <record id="action_demand_dashboard" model="ir.actions.client">
-        <field name="name">Forecast vs Sales</field>
+        <field name="name">Forecast</field>
         <field name="tag">stock_demand_forecast.dashboard</field>
         <field name="path">demand-forecast</field>
     </record>

@@ -74,7 +74,7 @@ class DemandForecastModel(models.Model):
              "pattern when planning daily.")
     has_pattern_settings = fields.Boolean(compute='_compute_has_pattern_settings')
     retrain_frequency = fields.Selection([
-        ('never', 'Only when I click Train'),
+        ('never', 'Only when I click Train Again'),
         ('run', 'Before every scheduled prediction'),
         ('week', 'Every week'),
         ('month', 'Every month'),

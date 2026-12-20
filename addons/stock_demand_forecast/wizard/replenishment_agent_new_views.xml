@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_replenishment_agent_new_form" model="ir.ui.view">
+        <field name="name">replenishment.agent.new.form</field>
+        <field name="model">replenishment.agent.new</field>
+        <field name="arch" type="xml">
+            <form>
+                <field name="orderpoint_id" invisible="1"/>
+                <p>The agent plays thousands of days in a simulator made of the real demand, delays and costs of this product. It takes one to three minutes, in the background.</p>
+                <group>
+                    <field name="algorithm" widget="radio"/>
+                </group>
+                <p class="text-muted">The product uses the agent as soon as it is trained. From then on, it decides each day how much to order.</p>
+                <footer>
+                    <button name="action_train" type="object" string="Train" class="btn-primary" data-hotkey="q"/>
+                    <button special="cancel" string="Discard" class="btn-secondary" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

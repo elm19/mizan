@@ -64,13 +64,33 @@ def test_an_answer_that_cannot_be_written_leaves_the_rows(error):
     assert response.json()["reponse"] is None and response.json()["rows"]
 
 
-def test_nothing_is_written_for_an_abstention_or_a_preset():
+def test_a_question_pre_remplie_is_told_too():
+    chat, base = Chat(), Base()
+    preset = {k: v for k, v in ASK.items() if k != "question"}
+    preset |= {"preset_id": "couverture-stock", "context": {"product_id": 3}}
+    with api(chat, base=base) as client:
+        found = client.post("/v1/ask", json=preset, headers=AUTH).json()
+    assert (found["reponse"], found["engine"], found["model"]) == (SENTENCE, "catalogue", None)
+    ((_, (_, question, data)),) = chat.calls
+    assert question["content"].startswith("Couverture du stock") and found["sql"] in data["content"]
+
+
+def test_an_engine_by_api_tells_without_the_turn():
+    """A question being answered does not hold the sentence of another: no local model is shared."""
+    built = service(Engine(ANSWER), Base(), registry=Registry(), timeout=0.05)
+    built.narrator = narration.Narrator(Chat(), Chat())
+    built.choices.check = lambda engine, model, default: (engine or default, model or systems.REFERENCE_MODEL)
+    preset = {"preset_id": "couverture-stock", "user_login": "a", "company_ids": [1], "context": {"product_id": 3}}
+    with TestClient(service_app.create_app(lambda: built)) as client, built.turn.hold():
+        for engine, told in (("copilote-api", SENTENCE), ("copilote-local", None)):
+            response = client.post("/v1/ask", json=preset | {"moteur": engine}, headers=AUTH)
+            assert (response.status_code, response.json()["reponse"]) == (200, told)
+
+
+def test_nothing_is_written_for_an_abstention():
     chat = Chat()
     with api(chat, answer=service_app.engines.Answer(None, None, 0.2, "Je préfère ne pas répondre", 5)) as client:
         assert client.post("/v1/ask", json=ASK, headers=AUTH).json()["reponse"] is None
-        preset = {k: v for k, v in ASK.items() if k != "question"}
-        preset |= {"preset_id": "couverture-stock", "context": {"product_id": 3}}
-        assert client.post("/v1/ask", json=preset, headers=AUTH).json()["reponse"] is None
     assert chat.calls == []
 
 
@@ -105,6 +125,39 @@ def test_an_engine_by_api_writes_with_its_client_only():
     assert [model for model, _ in local.calls] == ["qwen"] and len(remote.calls) == 1
     with pytest.raises(llm.LlmUnavailable):  # local mode: no client of an API
         narration.Narrator(local).explain("?", "s", "f", engine="copilote-api", local_model="qwen")
+
+
+def test_each_model_of_the_api_replaces_the_other_at_its_limit():
+    result = ("select 1", ["n"], [[1]], False)
+    way = {"engine": "copilote-api", "local_model": "qwen"}
+    first, second = narration.API_WRITERS
+    main, writer = Chat("main"), Chat("writer")
+    narrator = narration.Narrator(Chat("local"), main, {first: writer, second: Chat("second")})
+    assert narrator.answer("?", *result, **way) == narration.Told("writer", first)
+    assert main.calls == []  # the requests of the main model are left to the SQL
+    assert narrator.explain("?", "s", "f", **way) == narration.Told("main", llm.GROQ.model)
+    limited = Chat(error=llm.RateLimited(60.0))
+    assert narration.Narrator(None, main, {first: limited, second: writer}).answer("?", *result, **way).model == second
+    assert narration.Narrator(None, main, {first: limited, second: limited}).answer("?", *result, **way).text == "main"
+    assert narration.Narrator(None, limited, {first: writer}).explain("?", "s", "f", **way).model == first
+    down = Chat(error=llm.LlmUnavailable("x"))
+    with pytest.raises(llm.RateLimited):  # the first failure, which says when to try again; never the local model
+        narration.Narrator(Chat("local"), limited, {first: down}).explain("?", "s", "f", **way)
+
+
+@pytest.mark.parametrize(
+    ("written", "kept"),
+    [
+        ("Il y en a 3.\n\narticle | n\nLampe | 3", "Il y en a 3."),
+        ("Il y en a 3.\n| article | n |\n|---|---|\n| Lampe | 3 |", "Il y en a 3."),
+        ("article | n\nLampe | 3", "article | n\nLampe | 3"),  # nothing else: kept
+        ("L'article a deux noms :\n- Lampe | Lampadaire", "L'article a deux noms :\n- Lampe | Lampadaire"),
+    ],
+)
+def test_the_table_copied_after_the_sentence_is_cut(written, kept):
+    narrator = narration.Narrator(Chat(written))
+    told = narrator.answer("?", "select 1", ["article", "n"], [["Lampe", 3]], False, engine="hybride", local_model="q")
+    assert told.text == kept
 
 
 def test_the_journal_tells_the_data_from_the_question():

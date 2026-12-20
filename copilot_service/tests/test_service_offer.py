@@ -274,7 +274,8 @@ def test_no_client_of_an_api_exists_in_local_mode(ollama, monkeypatch):
     assert ask(build(), moteur="copilote-api").status_code == 422
     assert made == []
     build(mode="api")
-    assert len(made) == 1  # one for the life of the service: its rate of calls is shared
+    # for the life of the service: one for the SQL, one for each model that writes the sentences
+    assert len(made) == 1 + len(service_app.narration.API_WRITERS)
 
 
 def test_a_refusal_does_not_wait_for_the_turn(ollama):

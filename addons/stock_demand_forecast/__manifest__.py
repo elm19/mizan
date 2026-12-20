@@ -1,9 +1,9 @@
 {
-    'name': 'Demand Planning',
-    'version': '1.9.0',
+    'name': 'Mizan Buyer',
+    'version': '1.12.0',
     'category': 'Supply Chain/Inventory',
     'sequence': 26,
-    'summary': 'How much should I order, and what will it cost me? Four methods, from manual to reinforcement learning',
+    'summary': 'Predict what will sell, and know what to order',
     'depends': ['sale_stock', 'mrp', 'purchase_stock'],
     'data': [
         'security/ir.access.csv',
@@ -12,6 +12,8 @@
         'data/ir_default_data.xml',
         'data/replenishment_agent_cron.xml',
         'wizard/demand_forecast_train_views.xml',
+        'wizard/demand_forecast_choose_views.xml',
+        'wizard/replenishment_agent_new_views.xml',
         'views/demand_forecast_views.xml',
         'views/demand_dashboard_views.xml',
         'views/demand_forecast_model_views.xml',

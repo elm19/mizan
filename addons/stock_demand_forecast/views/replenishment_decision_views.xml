@@ -5,6 +5,10 @@
         <field name="model">replenishment.decision</field>
         <field name="arch" type="xml">
             <list create="0" delete="0" edit="0" decoration-danger="state == 'failed'">
+                <header>
+                    <button name="action_validate" type="object" string="Validate" class="btn-primary" groups="purchase.group_purchase_user" title="Create the purchase orders of the selected suggestions and confirm them"/>
+                    <button name="action_refuse" type="object" string="Refuse" class="btn-secondary" groups="purchase.group_purchase_user"/>
+                </header>
                 <field name="date"/>
                 <field name="product_id" width="240px"/>
                 <field name="warehouse_id" optional="hide"/>
@@ -20,7 +24,9 @@
                 <field name="uom_id" groups="uom.group_uom" optional="hide"/>
                 <field name="currency_id" column_invisible="True"/>
                 <field name="amount" sum="Total"/>
-                <field name="state" widget="badge" decoration-success="state == 'ordered'" decoration-muted="state == 'nothing'" decoration-danger="state == 'failed'"/>
+                <field name="state" widget="badge" decoration-success="state == 'ordered'" decoration-warning="state == 'suggested'" decoration-muted="state in ('nothing', 'refused', 'expired')" decoration-danger="state == 'failed'"/>
+                <button name="action_validate" type="object" string="Validate" icon="check" invisible="state != 'suggested'" groups="purchase.group_purchase_user"/>
+                <button name="action_refuse" type="object" string="Refuse" icon="close" invisible="state != 'suggested'" groups="purchase.group_purchase_user"/>
                 <field name="purchase_order_id"/>
                 <field name="purchase_state" widget="badge" decoration-success="purchase_state == 'purchase'" decoration-info="purchase_state in ('draft', 'sent')" decoration-warning="purchase_state == 'to approve'"/>
                 <field name="message" optional="hide"/>
@@ -35,8 +41,10 @@
         <field name="arch" type="xml">
             <form create="0" delete="0" edit="0">
                 <header>
+                    <button name="action_validate" type="object" string="Validate" class="btn-primary" invisible="state != 'suggested'" groups="purchase.group_purchase_user" title="Create the purchase order and confirm it"/>
+                    <button name="action_refuse" type="object" string="Refuse" class="btn-secondary" invisible="state != 'suggested'" groups="purchase.group_purchase_user"/>
                     <button name="action_view_purchase" type="object" string="Open the Order" class="btn-primary" invisible="not purchase_order_id" groups="purchase.group_purchase_user"/>
-                    <field name="state" widget="statusbar"/>
+                    <field name="state" widget="statusbar" statusbar_visible="suggested,ordered"/>
                 </header>
                 <div class="alert alert-warning mb-0" role="alert" invisible="not message">
                     <field name="message"/>
@@ -66,6 +74,8 @@
                             <field name="purchase_order_id" invisible="not purchase_order_id"/>
                             <field name="purchase_state" invisible="not purchase_order_id"/>
                             <field name="decided_on"/>
+                            <field name="answered_by_id" invisible="not answered_by_id"/>
+                            <field name="answered_on" invisible="not answered_by_id"/>
                             <field name="orderpoint_id"/>
                         </group>
                     </group>
@@ -81,6 +91,7 @@
             <search>
                 <field name="product_id"/>
                 <field name="purchase_order_id"/>
+                <filter string="To Validate" name="to_validate" domain="[('state', '=', 'suggested')]"/>
                 <filter string="Ordered" name="ordered" domain="[('state', '=', 'ordered')]"/>
                 <filter string="Failed" name="failed" domain="[('state', '=', 'failed')]"/>
                 <filter string="Decided by the Min-Max" name="min_max" domain="[('source', '=', 'min_max')]"/>
@@ -104,7 +115,7 @@
         <field name="view_mode">list,form</field>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">No decision yet</p>
-            <p>Choose the Reinforcement Learning method for a product. Each day, its agent decides how much to order, and creates the request for quotation.</p>
+            <p>Choose the Reinforcement Learning method for a product. Each day, its agent decides how much to order. With Orders on Manual, the suggestion waits here for you to validate it. On Auto, the agent orders by itself.</p>
         </field>
     </record>
 

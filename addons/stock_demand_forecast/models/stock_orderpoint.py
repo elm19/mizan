@@ -55,7 +55,7 @@ RUN_FREQUENCIES = [
     ('day', 'Every Day'),
     ('week', 'Every Week'),
     ('month', 'Every Month'),
-    ('never', 'Only when I click Compute'),
+    ('never', 'Only when I click Update'),
 ]
 
 
@@ -80,7 +80,7 @@ class StockWarehouseOrderpoint(models.Model):
              "Demand Forecast: computed from the sales predicted by a trained model.\n"
              "Reinforcement Learning: no minimum nor maximum. Each day, a trained agent looks at the "
              "stock, the orders to receive and the demand, and decides how much to order.\n"
-             "Saving the method does not run anything: click Train or Compute, or wait for the "
+             "Saving the method does not run anything: click Update, or wait for the "
              "next scheduled run.")
     planning_policy = fields.Selection(
         POLICIES, 'Type of Stock', default='stock', required=True,
@@ -125,8 +125,8 @@ class StockWarehouseOrderpoint(models.Model):
 
     planning_status = fields.Selection(
         STATUSES, 'Status', readonly=True, copy=False,
-        help="To Train: the model was never trained for this product and these settings. Click Train.\n"
-             "To Compute: the settings changed since the last computation. Click Compute.")
+        help="To Train: the model was never trained for this product and these settings. Click Update.\n"
+             "To Compute: the settings changed since the last computation. Click Update.")
     planning_run_frequency = fields.Selection(
         RUN_FREQUENCIES, 'Recalculate', default='same', required=True,
         help="How often the quantities are computed again by themselves. The time and the days are "
@@ -203,6 +203,8 @@ class StockWarehouseOrderpoint(models.Model):
 
     @api.onchange('planning_mode')
     def _onchange_planning_mode(self):
+        if self.planning_mode == 'agent' and self._origin.planning_mode != 'agent':
+            self.trigger = 'manual'
         if self.planning_mode == 'agent' and not self.planning_agent_id:
             self.planning_agent_id = self.env['replenishment.agent']._get_default_agent(
                 self.product_id, self.warehouse_id)
@@ -368,7 +370,7 @@ class StockWarehouseOrderpoint(models.Model):
         self._update_stock_levels()
         uom = self.uom_id.name
         if self.planning_status == 'to_train':
-            summary = _("Skipped: the model was never trained for this product and these settings. Click Train.")
+            summary = _("Skipped: the model was never trained for this product and these settings. Click Update.")
         elif not self.planning_future['quantities']:
             summary = _("No sales to compute from")
         elif self._is_fresh():
@@ -462,7 +464,7 @@ class StockWarehouseOrderpoint(models.Model):
                 orderpoint.write({
                     'planning_last_run': fields.Datetime.now(),
                     'planning_status': 'failed',
-                    'planning_warning': _("The last scheduled run failed. Click Compute to see why."),
+                    'planning_warning': _("The last scheduled run failed. Click Update to see why."),
                 })
             if not cron._commit_progress(1):
                 break

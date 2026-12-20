@@ -236,8 +236,8 @@ class MizanCopilotClient(models.AbstractModel):
         question of the panel, with a free question only: the service answers the follow-up in full (plan
         CP-01, decision 12). A service of before this plan refuses it, but the panel then has none to send.
 
-        The engine and the local model of the settings leave with a free question only: a question pré-remplie
-        passes through no engine (plan CP-02/ODO-08, decision 5).
+        The engine and the local model of the settings leave with every question: those of a question pré-remplie
+        write its answer in natural language, its query being written beforehand.
         """
         self._check_group()
         body = {
@@ -247,13 +247,13 @@ class MizanCopilotClient(models.AbstractModel):
         }
         if question is not None:
             body["question"] = question
-            body["moteur"], body["modele_local"] = self._choice()
             if question_precedente is not None:
                 body["context"]["question_precedente"] = question_precedente
         if preset_id is not None:
             if not isinstance(preset_id, str) or not 1 <= len(preset_id) <= MAX_PRESET_ID:
                 raise ValidationError("Question pré-remplie invalide.")
             body["preset_id"] = preset_id
+        body["moteur"], body["modele_local"] = self._choice()
         answer = self._call("POST", "/v1/ask", _is_answer, json=body)
         if preset_id is None and "data" in answer and (requested := _requested(answer["data"])):
             return self._records(requested, question, proposal_id)

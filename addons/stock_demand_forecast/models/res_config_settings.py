@@ -24,7 +24,5 @@ class ResConfigSettings(models.TransientModel):
         related='company_id.planning_stockout_cost', readonly=False)
     planning_order_cost = fields.Float(
         related='company_id.planning_order_cost', readonly=False)
-    planning_auto_confirm = fields.Boolean(
-        related='company_id.planning_auto_confirm', readonly=False)
     planning_auto_confirm_limit = fields.Monetary(
         related='company_id.planning_auto_confirm_limit', readonly=False, currency_field='company_currency_id')

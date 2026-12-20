@@ -35,6 +35,4 @@
         <field name="view_mode">form</field>
         <field name="target">new</field>
     </record>
-
-    <menuitem id="menu_demand_forecast_train" action="action_demand_forecast_train" parent="menu_demand_planning_models" sequence="20"/>
 </odoo>
