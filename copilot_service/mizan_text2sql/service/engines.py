@@ -23,13 +23,16 @@ is refused with a delay to retry after. The answer of an engine is the result of
 run under the companies of the question: nothing runs again.
 """
 
+import logging
 import threading
 import time
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 
 from mizan_text2sql import catalog, confidence, function_calling, hybrid, llm, pipeline, sandbox, systems
+
+logger = logging.getLogger(__name__)
 
 # The engines and the system of eval/scripts/systemes_text2sql.py each one serves, as QR2 evaluated it.
 ENGINES = {
@@ -189,6 +192,7 @@ class Answer:
         message: The abstention message of CP-04, None for an answer.
         draws: N, the draws of the copilot that answered, as it holds it (plan ERG-01, decision 1); None
             without the model, for a reviewed query or a question pré-remplie.
+        model: The model that wrote the query; None without the model.
     """
 
     result: sandbox.Result | None
@@ -196,6 +200,7 @@ class Answer:
     confidence: float
     message: str | None
     draws: int | None = None
+    model: str | None = None
 
     @property
     def abstained(self) -> bool:
@@ -211,41 +216,71 @@ class Engine:
         name: The name of the engine (a key of ``ENGINES``).
         model: The model it asks.
         system: A ``confidence.Copilot`` (B, C-local, C-API) or a ``hybrid.Hybrid`` (D).
+        backups: The couples (model, system) that answer in turn when ``model`` is at its limit, by API only. Each
+            makes all the draws itself: the confidence compares the draws of one model.
     """
 
-    def __init__(self, name: str, model: str, system, lexicon: _QuestionLexicon | None = None) -> None:
+    def __init__(
+        self,
+        name: str,
+        model: str,
+        system,
+        lexicon: _QuestionLexicon | None = None,
+        backups: Sequence[tuple[str, confidence.Copilot]] = (),
+    ) -> None:
         self.name = name
         self.model = model
         self.system = system
         self._lexicon = lexicon
+        self.backups = tuple(backups)
 
     def answer(self, question: str, companies: Sequence[int]) -> Answer:
         """The answer of the system to ``question`` under ``companies``, from its majority draw.
 
         Raises:
             Unavailable: if the lexicon of B cannot be read whole.
-            llm.LlmError: for a failure of the model, as the system raises it.
+            llm.LlmError: for a failure of the model, as the system raises it; with backups, when all are at their
+                limit or fail, ``llm.RateLimited`` with the shortest delay.
         """
         companies = list(companies)
         if self._lexicon is not None:
             self._lexicon.companies = companies
-        sql = self.system.answer(question, companies)
-        branch = self._branch()
+        try:
+            return self._answer(self.model, self.system, question, companies)
+        except llm.RateLimited as limited:
+            delay = limited.retry_after
+        for model, system in self.backups:
+            logger.warning("%s à sa limite : %s répond", self.model, model)
+            try:
+                return self._answer(model, system, question, companies)
+            except llm.RateLimited as limited:
+                delay = min(delay, limited.retry_after)
+            except llm.LlmError as error:
+                logger.warning("%s en échec : %s", model, type(error).__name__)
+        raise llm.RateLimited(delay)
+
+    def _answer(self, model: str, system, question: str, companies: list[int]) -> Answer:
+        sql = system.answer(question, companies)
+        branch = self._branch(system)
         if sql is None:
             return Answer(
-                None, branch.last_majority_sql, branch.last_confidence, branch.last_message, draws=branch.n
+                None,
+                branch.last_majority_sql,
+                branch.last_confidence,
+                branch.last_message,
+                draws=branch.n,
+                model=model,
             )
         seed = branch.last_result.answer_seed
         draw = next(draw for draw in branch.last_draws if draw.seed == seed)
-        return Answer(draw.result, sql, branch.last_confidence, None, draws=branch.n)
+        return Answer(draw.result, sql, branch.last_confidence, None, draws=branch.n, model=model)
 
-    def _branch(self) -> confidence.Copilot:
+    @staticmethod
+    def _branch(system) -> confidence.Copilot:
         """The copilot whose draws give the answer: the system, or for D the branch that answered, or C."""
-        if isinstance(self.system, hybrid.Hybrid):
-            return (
-                self.system.first if self.system.last_trace.branch == hybrid.BRANCH_B else self.system.second
-            )
-        return self.system
+        if isinstance(system, hybrid.Hybrid):
+            return system.first if system.last_trace.branch == hybrid.BRANCH_B else system.second
+        return system
 
 
 def _functions(
@@ -287,6 +322,7 @@ def build_engine(
     lexicons: Lexicons | None = None,
     examples: Sequence[pipeline.Example] | None = None,
     local_model: str = systems.REFERENCE_MODEL,
+    backup_clients: Mapping[str, llm.ApiClient] | None = None,
 ) -> Engine:
     """Build the engine ``name`` with the settings QR2 evaluated (decision 2).
 
@@ -299,6 +335,8 @@ def build_engine(
         examples: The examples of C and D; by default those QR2 measured, the development questions. The
             service adds the reviewed corrections (plan HITL-04, decision 6).
         local_model: The model of Ollama B, C-local and D ask; without effect on ``copilote-api``.
+        backup_clients: The other models of the API and their clients, for ``copilote-api`` at its limit. QR2 did
+            not evaluate them: their answers say so (``evaluated``).
 
     Raises:
         ValueError: for an unknown engine, or ``copilote-api`` without its client.
@@ -323,17 +361,14 @@ def build_engine(
     if name == "copilote-api":
         if api_client is None:
             raise ValueError("copilote-api demande un client de l'API de Groq, en mode api")
-        system = _copilot(
-            api_client,
-            run,
-            examples,
-            llm.GROQ.model,
-            "groq",
-            llm.NUM_PREDICT_API,
-            tau["groq"],
-            extra_rules=ANSWER_RULES,
-        )
-        return Engine(name, llm.GROQ.model, system)
+
+        def by_api(client, model: str) -> confidence.Copilot:
+            return _copilot(
+                client, run, examples, model, "groq", llm.NUM_PREDICT_API, tau["groq"], extra_rules=ANSWER_RULES
+            )
+
+        backups = [(model, by_api(client, model)) for model, client in (backup_clients or {}).items()]
+        return Engine(name, llm.GROQ.model, by_api(api_client, llm.GROQ.model), backups=backups)
     lexicon = _QuestionLexicon(lexicons)
     first = _functions(local_client, run, lexicon, local_model, systems.HYBRID_TAU["b"])
     second = _copilot(
@@ -344,10 +379,10 @@ def build_engine(
 
 def evaluated(name: str, model: str | None) -> bool | None:
     """Whether QR2 evaluated ``model`` in the engine ``name``; None without a model (plan CP-02/ODO-08,
-    decision 8): the reference model and that of the API are, no other local model is."""
+    decision 8): the reference model and that of the API are; no other local model is, nor a backup of the API."""
     if model is None:
         return None
-    return name in API_ENGINES or model == systems.REFERENCE_MODEL
+    return model == (llm.GROQ.model if name in API_ENGINES else systems.REFERENCE_MODEL)
 
 
 class Kept:

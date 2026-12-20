@@ -293,6 +293,8 @@ class TestErrors(CopilotCase):
         refused = "Jeton refusé par le copilote : vérifier les réglages."
         self.check((401, detail, {"WWW-Authenticate": "Bearer"}), refused)
         self.check((503, detail, {"Retry-After": "7"}), "Copilote occupé : réessayer dans 7 s.")
+        limited = "Limite d'utilisation des modèles atteinte : réessayer dans 15 min environ."
+        self.check((503, detail, {"Retry-After": "864"}), limited)
         unavailable = "Copilote indisponible pour le moment."
         self.check((503, detail), unavailable)
         self.check((503, detail, {"Retry-After": "Wed, 21 Oct 2026 07:28:00 GMT"}), unavailable)

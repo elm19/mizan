@@ -8,6 +8,7 @@ tests count the runs, so that nothing runs again.
 
 import threading
 from decimal import Decimal
+import types
 
 import pytest
 from mizan_text2sql import catalog, confidence, function_calling, hybrid, llm, pipeline, sandbox, systems
@@ -417,3 +418,52 @@ def test_a_short_limit_of_the_api_is_waited_and_a_long_one_is_raised(monkeypatch
             client.chat("m", [], options=None)
     else:
         assert client.chat("m", [], options=None) == "reply" and slept == waited
+
+# --- The backups of the API at its limit ------------------------------------------------------------
+
+
+class Limited:
+    """A fake copilot: it answers ``sql``, abstains, or raises ``error``."""
+
+    n = 5
+
+    def __init__(self, sql=None, error=None):
+        self.sql, self.error, self.asked = sql, error, 0
+
+    def answer(self, question, companies):
+        self.asked += 1
+        if self.error is not None:
+            raise self.error
+        self.last_majority_sql, self.last_confidence = self.sql, 1.0 if self.sql else 0.2
+        self.last_message = None if self.sql else "abstention"
+        self.last_result = types.SimpleNamespace(answer_seed=1)
+        self.last_draws = [types.SimpleNamespace(seed=1, result=self.sql)]
+        return self.sql
+
+
+def test_a_backup_answers_at_the_limit_of_the_model_only():
+    main, first, second = Limited("a"), Limited("b"), Limited("c")
+    engine = engines.Engine("copilote-api", "main", main, backups=[("first", first), ("second", second)])
+    assert (engine.answer("?", [1]).model, first.asked) == ("main", 0)
+    main.sql = None  # an abstention is an answer: no other model is asked until one agrees
+    assert (engine.answer("?", [1]).abstained, first.asked) == (True, 0)
+    main.error = llm.RateLimited(864.0)
+    assert engine.answer("?", [1]).model == "first"
+    first.error = llm.ServerError("x")
+    assert (engine.answer("?", [1]).model, second.asked) == ("second", 1)
+    main.error = llm.ServerError("x")
+    with pytest.raises(llm.ServerError):
+        engine.answer("?", [1])
+
+
+def test_every_model_at_its_limit_gives_the_shortest_delay():
+    backups = [("first", Limited(error=llm.RateLimited(60.0))), ("second", Limited(error=llm.RateLimited(300.0)))]
+    engine = engines.Engine("copilote-api", "main", Limited(error=llm.RateLimited(864.0)), backups=backups)
+    with pytest.raises(llm.RateLimited) as limited:
+        engine.answer("?", [1])
+    assert limited.value.retry_after == 60.0
+
+
+def test_a_backup_is_said_not_evaluated():
+    assert engines.evaluated("copilote-api", llm.GROQ.model) is True
+    assert engines.evaluated("copilote-api", "openai/gpt-oss-20b") is False

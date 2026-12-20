@@ -43,6 +43,8 @@ UNREACHABLE = "Copilote injoignable."
 TIMED_OUT = "Le copilote n'a pas répondu en %s s."
 REFUSED_TOKEN = "Jeton refusé par le copilote : vérifier les réglages."
 BUSY = "Copilote occupé : réessayer dans %s s."
+LIMITED = "Limite d'utilisation des modèles atteinte : réessayer dans %s min environ."
+LONG_DELAY = 120  # seconds: beyond, it is the limit per day of the API, not another question being answered
 UNAVAILABLE = "Copilote indisponible pour le moment."
 OTHER = "Erreur du copilote (code %s)."
 
@@ -179,7 +181,9 @@ def _failure(response):
         return REFUSED_TOKEN
     if status == 503:
         delay = response.headers.get("Retry-After", "")
-        return BUSY % delay if delay.isdecimal() else UNAVAILABLE
+        if not delay.isdecimal():
+            return UNAVAILABLE
+        return BUSY % delay if int(delay) <= LONG_DELAY else LIMITED % -(-int(delay) // 60)
     if status in (404, 422, 502):  # 502: why Odoo gave no record, in the words of the service
         try:
             return _detail(response) or OTHER % status

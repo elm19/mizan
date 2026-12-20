@@ -870,6 +870,10 @@ d'erreur de classe 22 ou 23 ne part vers l'API que sous la forme de son SQLSTATE
 Odoo envoie son choix avec chaque question (`moteur`, `modele_local`) : il vaut dès la question suivante, sans
 redémarrage. `GET /v1/moteurs` donne ce qui est au choix.
 
+- **Modèles de secours de `copilote-api`** (`app.BACKUP_MODELS`). Une question demande cinq requêtes à
+  `openai/gpt-oss-120b`. À sa limite, `openai/gpt-oss-20b` puis `qwen/qwen3.8-27b` refont la question entière, cinq essais
+  chacun, avec le même seuil. QR2 ne les a pas évalués : `model` les nomme et `modele_evalue` est faux, ce que le panneau
+  écrit « (modèle non évalué) ». Tous à leur limite : 503, avec le délai le plus court.
 - **Deux règles de plus pour `copilote-api`** (`engines.ANSWER_RULES`) : elles demandent le nom de l'article et la mesure,
   que la réponse rédigée cite. Les mesures de QR2 ont été faites sans elles : l'exactitude publiée ne vaut pas telle
   quelle pour ce moteur tant qu'il n'est pas remesuré.

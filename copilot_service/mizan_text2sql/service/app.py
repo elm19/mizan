@@ -109,6 +109,9 @@ NO_TRACE = (
     "Le registre du copilote est injoignable : aucune réponse n'est rendue sans trace, réessayer plus tard."
 )
 UNKNOWN_ANSWER = "Réponse inconnue du registre."
+# The models that write the SQL when that of ``copilote-api`` is at its limit: not the best writer of sentences first,
+# whose requests each answer needs.
+BACKUP_MODELS = tuple(reversed(narration.API_WRITERS))
 NO_KEY = "Clé de lecture absente ou mal formée (en-tête X-Mizan-Odoo-Key)."
 RECORD_REQUESTED = (
     "Cette question demande une fiche d'Odoo : mettre à jour le module Mizan Copilote d'Odoo pour l'afficher."
@@ -297,6 +300,7 @@ def build_service(settings: Settings | None = None) -> Service:
             lexicons=lexicons,
             examples=examples,
             local_model=local_model,
+            backup_clients={model: writer_clients[model] for model in BACKUP_MODELS if model in writer_clients},
         )
 
     kept = engines.Kept(build)
@@ -699,6 +703,7 @@ def create_app(factory: Callable[[], Service] = build_service) -> FastAPI:
                     raise HTTPException(422, str(refused)) from None
                 engine, model = chosen.name, chosen.model
                 found = _answered(service, answer, entry, start)
+                model = found.model or model  # a backup may have answered
         response = _response(
             found.result,
             answer_id=answer_id,

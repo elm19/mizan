@@ -150,7 +150,7 @@ class AskResponse(BaseModel):
     )
     modele_evalue: bool | None = Field(
         description="Vrai si l'étude QR2 a évalué ce modèle : le modèle de référence, ou celui de l'API ; "
-        "faux pour tout autre modèle local ; rien sans modèle"
+        "faux pour tout autre modèle local et pour un modèle de secours de l'API ; rien sans modèle"
     )
     question_comprise: str | None = Field(
         description="La question à laquelle le moteur a répondu : la question posée, ou sa réécriture "
