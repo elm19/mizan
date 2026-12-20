@@ -13,7 +13,7 @@ Les chapitres précédents ont présenté chaque module séparément. Celui-ci m
   \node[blocgris,minimum width=13cm] (u) at (0,5) {\textbf{Acheteur}};
   \draw[lien,<->] (mz.south) -- node[note,left]{lit et commande} (mz.south|-odoo.north);
   \draw[lien] (cp.south|-odoo.north) -- node[note,right]{lit seulement} (cp.south);
-  \draw[lien] (mz) -- node[note,above]{faits des modèles} (cp);
+  \draw[lien] (mz) -- node[note,above]{faits des\\modèles} (cp);
   \draw[lien,<->] (mz.north|-u.south) -- node[note,left]{choisit, valide} (mz.north);
   \draw[lien,<->] (cp.north|-u.south) -- node[note,right]{questionne} (cp.north);
 \end{tikzpicture}

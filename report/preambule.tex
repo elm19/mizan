@@ -43,9 +43,11 @@
   {\Huge\bfseries\raggedright\hyphenpenalty=10000 }[\vspace{4pt}{\color{mizanor}\titlerule[1.4pt]}]
 \titlespacing*{\paragraph}{0pt}{0.5ex plus .2ex}{0.8em}
 \usepackage{needspace,etoolbox}
-\pretocmd{\section}{\Needspace{9\baselineskip}}{}{}
+\pretocmd{\section}{\Needspace{6.5\baselineskip}}{}{}
 \pretocmd{\subsection}{\Needspace{6\baselineskip}}{}{}
 \titlespacing*{\chapter}{0pt}{-12pt}{22pt}
+\titlespacing*{\section}{0pt}{2.6ex plus .8ex minus .4ex}{1.2ex plus .2ex}
+\titlespacing*{\subsection}{0pt}{2.1ex plus .7ex minus .3ex}{0.8ex plus .2ex}
 \titleformat{\section}{\normalfont\Large\bfseries\color{mizan}}{\thesection}{0.7em}{}
 \titleformat{\subsection}{\normalfont\large\bfseries\color{encre}}{\thesubsection}{0.7em}{}
 \titleformat{\subsubsection}{\normalfont\normalsize\bfseries\color{gris}}{}{0em}{}
@@ -113,7 +115,8 @@
                  align=left,inner sep=4pt},
   etat/.style={draw=mizan,fill=mizanclair,rounded rectangle,font=\footnotesize,inner sep=5pt,align=center},
   vie/.style={draw=gris!60,dashed},
-  msg/.style={->,draw=encre!80,semithick,font=\scriptsize},
+  msg/.style={->,draw=encre!80,semithick,font=\scriptsize,
+    every node/.append style={fill=white,inner sep=1.3pt,outer sep=1.6pt}},
 }
 \usetikzlibrary{shapes.multipart}
 
@@ -132,7 +135,7 @@
   basicstyle=\ttfamily\fontsize{8.8}{11}\selectfont, columns=fullflexible, keepspaces=true,
   breaklines=true, breakatwhitespace=true, showstringspaces=false, upquote=true,
   backgroundcolor=\color{grisclair}, frame=leftline, framerule=2pt, rulecolor=\color{mizan},
-  xleftmargin=10pt, framexleftmargin=6pt, aboveskip=8pt, belowskip=6pt,
+  xleftmargin=10pt, framexleftmargin=6pt, aboveskip=4pt, belowskip=2pt,
   keywordstyle=\color{mizan}\bfseries, commentstyle=\color{gris}\itshape, stringstyle=\color{mizanor!85!black},
   captionpos=b, abovecaptionskip=6pt, inputencoding=utf8, extendedchars=true,
   literate={é}{{\'e}}1 {è}{{\`e}}1 {ê}{{\^e}}1 {à}{{\`a}}1 {ù}{{\`u}}1 {ç}{{\c c}}1 {î}{{\^i}}1
@@ -152,10 +155,10 @@
 
 % --- Encadrés ---------------------------------------------------------------
 \usepackage[most]{tcolorbox}
-\newtcolorbox{retenir}[1][À retenir]{enhanced,breakable,colback=mizanclair,colframe=mizan,
+\newtcolorbox{retenir}[1][À retenir]{enhanced,colback=mizanclair,colframe=mizan,
   boxrule=0pt,leftrule=3pt,arc=1pt,fonttitle=\bfseries\color{mizan},coltitle=mizan,
   attach title to upper={\par\smallskip},title={#1},left=8pt,right=8pt,top=6pt,bottom=6pt}
-\newtcolorbox{exemple}[1][Exemple]{enhanced,breakable,colback=mizanor!8,colframe=mizanor,
+\newtcolorbox{exemple}[1][Exemple]{enhanced,colback=mizanor!8,colframe=mizanor,
   boxrule=0pt,leftrule=3pt,arc=1pt,fonttitle=\bfseries,coltitle=mizanor!80!black,
   attach title to upper={\par\smallskip},title={#1},left=8pt,right=8pt,top=6pt,bottom=6pt}
 
