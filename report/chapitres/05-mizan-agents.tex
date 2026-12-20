@@ -1,0 +1,321 @@
+\chapter{Mizan : agents de réapprovisionnement et commandes}
+\label{chap:agents}
+
+Une règle Min-Max ne tient compte que de la position de stock. Un agent peut aussi regarder la demande des derniers jours, les livraisons attendues et l'irrégularité du fournisseur. Ce chapitre décrit comment \mizan{} entraîne de tels agents, puis comment leurs décisions deviennent des commandes d'achat réelles.
+
+\section{Formulation du problème}
+
+\subsection{Une journée d'entrepôt}
+Chaque composant acheté est traité comme un processus de décision markovien, dont une étape dure un jour. Une journée simulée se déroule toujours dans le même ordre (figure~\ref{fig:journee}). La demande non servie est perdue : elle n'est pas reportée au lendemain.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[node distance=7mm]
+  \node[blocor] (d) {\textbf{1. Décider}\\quantité du jour};
+  \node[bloc,right=of d] (r) {\textbf{2. Recevoir}\\commandes arrivées};
+  \node[bloc,right=of r] (s) {\textbf{3. Servir}\\demande du jour};
+  \node[bloc,right=of s] (c) {\textbf{4. Compter}\\trois coûts};
+  \draw[lien] (d)--(r); \draw[lien] (r)--(s); \draw[lien] (s)--(c);
+  \draw[lien] (c.south) -- ++(0,-0.6) -| node[note,below,pos=.25]{nouvel état, récompense $=-$ coût} (d.south);
+\end{tikzpicture}
+\caption{Déroulement d'une journée dans l'environnement simulé}\label{fig:journee}
+\end{figure}
+
+\subsection{État}
+L'agent reçoit 19~nombres (tableau~\ref{tab:etat}). Les quantités sont exprimées \emph{relativement} à la demande moyenne du produit ou à la demande pendant le délai. Une vis et un panneau de bambou produisent ainsi des nombres du même ordre, et les mêmes réglages conviennent à tous les produits.
+
+\begin{table}[htbp]\centering\small
+\caption{Composition de l'état observé par l'agent}\label{tab:etat}
+\begin{tabularx}{\textwidth}{@{}P{3.2cm}rY@{}}
+\toprule
+\entete Groupe & Nombre & Contenu\\
+\midrule
+Stock & 1 & quantité en main\\
+Livraisons attendues & 6 & en retard, puis à moins de 3, 7, 14 et 21~jours, et au-delà\\
+Position & 2 & position de stock, et nombre de délais qu'elle couvre au rythme prévu\\
+Demande & 4 & moyenne sur 7 et 28~jours, variabilité, prévision\\
+Fournisseur & 2 & délai moyen et écart-type\\
+Calendrier & 4 & jour de la semaine et saison (sinus et cosinus)\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Actions}
+L'agent choisit parmi un petit nombre de quantités : ne rien commander, ou commander un multiple de la quantité économique de l'équation~(\ref{eq:eoq}), parmi 0,25, 0,5, 0,75, 1, 1,25, 1,5 et~2. Les quantités inférieures au minimum du fournisseur sont relevées à ce minimum. Un choix discret est nécessaire à DQN et simplifie l'exploration. En contrepartie, l'agent ne peut pas ajuster finement une quantité.
+
+\subsection{Récompense}
+La récompense est l'opposé du coût de la journée :
+\begin{equation}
+  r_t=-\kappa\left(h\,I_t+p\,M_t+K\,\mathbf{1}_{\{q_t>0\}}\right)
+  \label{eq:recompense}
+\end{equation}
+où $I_t$ est le stock en fin de journée, $M_t$ la quantité manquante et $q_t$ la quantité commandée. Le coefficient $\kappa$ ramène tous les produits à la même échelle : il vaut l'inverse, à une constante près, du coût journalier théorique $\sqrt{2KhD}$. Il ne modifie pas la meilleure politique, mais il stabilise l'apprentissage, car une rupture peut coûter cent fois une journée normale.
+
+Les coûts par défaut sont une conservation de 20\,\% de la valeur par an, 5,00 par unité manquante et 20,00 par commande. Ils sont modifiables par société et par produit.
+
+\section{Données et séparation des périodes}
+
+\subsection{Jeu de données d'un produit}
+Pour chaque produit, \mizan{} rassemble la demande quotidienne (propagée dans les nomenclatures), les délais observés, les coûts, le minimum du fournisseur et la prévision. Cette dernière est recalculée tous les 14~jours avec les seules ventes antérieures. La colonne \og prévision \fg{} du passé ne contient donc aucune information venue du futur.
+
+\subsection{Trois périodes étanches}
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[x=0.0122\textwidth]
+  \path[fill=mizanclair,draw=mizan] (0,0) rectangle (48,0.9) node[midway,font=\footnotesize]{\textbf{Entraînement} : 701 jours};
+  \path[fill=mizanor!20,draw=mizanor] (48,0) rectangle (61,0.9) node[midway,font=\footnotesize]{\textbf{Validation}};
+  \path[fill=serieB!20,draw=serieB] (61,0) rectangle (74,0.9) node[midway,font=\footnotesize]{\textbf{Test}};
+  \node[note] at (0,-0.35) {16/01/2024}; \node[note] at (47,-0.35) {18/12/2025};
+  \node[note] at (60.5,-0.35) {18/06/2026}; \node[note] at (73,-0.35) {17/12/2026};
+  \node[note] at (24,1.25) {apprentissage, réglage du Min-Max}; \node[note] at (53.5,1.25) {réglages};
+  \node[note] at (67.5,1.25) {mesure finale};
+\end{tikzpicture}
+\caption{Découpage chronologique des données}\label{fig:periodes}
+\end{figure}
+
+L'ordre chronologique est respecté : on apprend sur le passé et l'on mesure sur le futur. Les six derniers mois sont exclus du jeu de données remis à l'entraînement. Il ne s'agit pas d'une convention : le processus d'entraînement ne les reçoit tout simplement pas.
+
+\subsection{Apprendre plus que l'histoire passée}
+Rejouer toujours les mêmes deux années conduirait l'agent à les mémoriser. L'environnement introduit donc des variations contrôlées à chaque épisode :
+\begin{itemize}
+  \item l'épisode commence à une date au hasard et dure 180~jours ;
+  \item la demande de chaque jour est remplacée par celle du même jour de la semaine, jusqu'à quatre semaines avant ou après, ce qui conserve la saison et le rythme hebdomadaire ;
+  \item les délais sont tirés parmi un sous-ensemble de 12~réceptions réelles, différent à chaque épisode, de sorte que l'agent rencontre des fournisseurs plus ou moins fiables ;
+  \item le stock initial est tiré au hasard, y compris à zéro.
+\end{itemize}
+
+\section{L'environnement de simulation}
+
+L'environnement respecte l'interface Gymnasium, ce qui permet d'y brancher n'importe quel algorithme. L'extrait~\ref{lst:advance} montre le cœur de la simulation. Il ne contient aucune hypothèse cachée : ce que l'agent paie est exactement ce que l'évaluation mesure.
+
+\begin{lstlisting}[style=python,caption={Une journée simulée (abrégé de \texttt{rl/environment.py})},label=lst:advance]
+def advance(self, quantity):
+    offset = self.day - self.last_day
+    if quantity > 0:                       # [réception, date attendue, quantité]
+        self.orders.append([self.day + self.order_delays[offset],
+                            self.day + round(self.lead_mean), float(quantity)])
+    received = sum(order[2] for order in self.orders if order[0] <= self.day)
+    if received:
+        self.orders = [order for order in self.orders if order[0] > self.day]
+        self.stock += received
+    demand = self.demands[offset]
+    missing = max(demand - self.stock, 0.0)          # ventes perdues
+    self.stock = max(self.stock - demand, 0.0)
+    costs = {'holding': self.holding_cost * self.stock,
+             'stockout': self.stockout_cost * missing,
+             'ordering': self.order_cost if quantity > 0 else 0.0}
+    cost = sum(costs.values())
+    self.recent = [*self.recent[-27:], demand]
+    self.day += 1
+    return self._observe_today(), -cost * self.reward_scale, False, self.day >= self.last_day, info
+\end{lstlisting}
+
+Deux détails méritent l'attention. D'abord, l'agent voit la date \emph{attendue} d'une livraison, jamais la date réelle : il doit gérer le retard, comme un acheteur. Ensuite, les délais sont tirés avant l'épisode, indépendamment des décisions. Deux politiques comparées subissent donc exactement les mêmes aléas, et l'écart entre elles ne vient que de leurs choix.
+
+\begin{retenir}[Le même code pour apprendre et pour décider]
+La méthode \code{observe()} transforme une situation en 19~nombres. Elle est utilisée par la simulation \emph{et} par la décision quotidienne réelle. On évite ainsi une erreur classique : entraîner un agent sur des données préparées d'une façon, puis l'interroger avec des données préparées autrement.
+\end{retenir}
+
+\section{Entraînement des agents}
+
+\subsection{Réglages}
+\begin{table}[htbp]\centering\small
+\caption{Réglages par défaut des deux algorithmes}\label{tab:reglages-rl}
+\begin{tabularx}{\textwidth}{@{}YP{4.8cm}P{4.8cm}@{}}
+\toprule
+\entete Réglage & DQN & PPO\\
+\midrule
+Jours simulés & 120\,000 & 200\,000\\
+Environnements parallèles & 4 & 16\\
+Réseau & 2 couches de 64 neurones & 2 couches de 64 neurones\\
+Taux d'apprentissage & $5\cdot10^{-4}$ & $10^{-3}$, réduit jusqu'au dixième\\
+Actualisation $\gamma$ & 0,99 & 0,99\\
+Exploration & aléatoire, réduite à 5\,\% sur les 40 premiers \% de l'entraînement & entropie, 0,002\\
+Spécificités & mémoire de 120\,000 transitions, retours à 5~étapes & lots de 540, 8~passes, GAE 0,95\\
+Durée observée & \multicolumn{2}{c}{27 à 76 secondes par agent, sans GPU}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Deux ajustements propres au problème ont été nécessaires. Au début, un agent qui choisit au hasard commande presque tous les jours et ne voit jamais ce qu'est une gestion normale. L'exploration est donc orientée vers une fréquence de commande plausible. Par ailleurs, la performance n'augmente pas toujours de façon régulière : l'agent est mesuré quinze fois pendant l'entraînement et \textbf{la meilleure version dans le simulateur est conservée}, et non la dernière.
+
+\subsection{Courbe d'apprentissage}
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}
+\begin{semilogyaxis}[mizan,height=6.2cm,xlabel={Jours simulés},ylabel={Coût par jour (échelle log.)},
+  scaled x ticks=false,x tick label style={/pgf/number format/fixed},xtick={0,50000,100000,150000,200000},xmin=0,xmax=205000,legend pos=north east]
+\addplot[serieA,thick,mark=*,mark size=1.2pt] table[x=jours,y=validation]{donnees/apprentissage-ppo.dat};
+\addplot[serieB,thick,mark=square*,mark size=1.2pt] table[x=jours,y=validation]{donnees/apprentissage-dqn.dat};
+\legend{PPO,DQN}
+\end{semilogyaxis}
+\end{tikzpicture}
+\caption{Apprentissage du tube d'acier : coût sur la période de validation}\label{fig:apprentissage}
+\end{figure}
+
+La figure~\ref{fig:apprentissage} montre une baisse rapide, puis un plateau. La validation sert ici à \emph{observer} l'agent et à le comparer, pas à choisir la version conservée.
+
+\subsection{Verdict sur la validation}
+Après l'entraînement, l'agent est comparé à trois politiques sur les six mois de validation : le Min-Max usuel, le Min-Max \emph{réglé} (le meilleur que l'on trouve dans le même simulateur) et le Min-Max du Q-learning. L'application rend un verdict prudent, qui ne déclare une différence que si elle dépasse l'incertitude des simulations.
+
+\begin{table}[htbp]\centering\small
+\caption{Coût par jour sur la période de validation (agents en service)}\label{tab:validation-agents}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\entete Composant & DQN & PPO & Min-Max réglé & Min-Max usuel\\
+\midrule
+Panneau de bambou & 3,05 & 2,68 & 3,69 & 11,28\\
+Coussin & 1,69 & 1,58 & 2,26 & 4,60\\
+Abat-jour & 1,16 & 1,16 & 0,97 & 4,30\\
+Module LED & 1,43 & 1,30 & 1,19 & 6,60\\
+Serrure & 0,50 & 0,41 & 0,53 & 0,92\\
+Vis & 0,93 & 0,85 & 0,78 & 276,13\\
+Équerre en acier & 1,45 & 1,43 & 1,41 & 1,32\\
+Pied en acier & 1,41 & 1,14 & 1,29 & 2,62\\
+Tôle d'acier & 2,34 & 2,46 & 2,49 & 2,50\\
+Tube d'acier & 1,94 & 1,71 & 2,04 & 3,03\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Le tableau~\ref{tab:validation-agents} invite déjà à la prudence : pour l'abat-jour, le module LED et les vis, un Min-Max bien réglé fait mieux que les agents. Les conclusions définitives reposent sur la période de test (chapitre~\ref{chap:evaluation}). L'écran d'un agent (figure~\ref{fig:cap-agent}) présente ces chiffres, la décision du jour et la courbe d'apprentissage.
+
+\capture[0.72\textwidth]{agent}{Agent PPO de la tôle d'acier : réglages, verdict, décision et courbe}{fig:cap-agent}
+
+\subsection{Une file d'attente sans bloquer l'ERP}
+\label{sec:file}
+Un entraînement occupe un processeur pendant près d'une minute. Le lancer dans une requête web bloquerait l'un des processus d'Odoo. \mizan{} le confie donc à un processus séparé, selon le schéma de la figure~\ref{fig:file}.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[node distance=9mm and 13mm]
+  \node[blocgris] (u) {Utilisateur\\\interface{Train}};
+  \node[bloc,right=of u] (q) {État\\\emph{en attente}};
+  \node[bloc,right=of q] (r) {Tâche planifiée\\d'Odoo};
+  \node[blocor,right=18mm of r] (w) {\fichier{rl/worker.py}\\sans Odoo ni base};
+  \node[blocgris,below=12mm of w] (f) {\fichier{job.json}\\\fichier{progress.json}\\\fichier{result.json}};
+  \draw[lien] (u)--(q); \draw[lien] (q)--(r);
+  \draw[lien] (r)-- node[note,above]{démarre} (w);
+  \draw[lien,<->] (w)--(f);
+  \draw[lien] (f.west) -| node[note,below,pos=.25]{progrès, résultat} (r.south);
+\end{tikzpicture}
+\caption{Exécution d'un entraînement hors d'Odoo}\label{fig:file}
+\end{figure}
+
+Trois processus au plus travaillent en même temps. L'utilisateur voit la progression et peut arrêter l'entraînement. Si le serveur redémarre ou manque de mémoire, la disparition du processus est détectée et l'agent passe à l'état \emph{échoué}, avec un message clair. Le même mécanisme sert aux évaluations et à l'estimation des coûts.
+
+\section{De la décision à la commande}
+
+\subsection{La décision quotidienne}
+Chaque nuit à 3~h, une tâche fait décider tous les agents en service. La figure~\ref{fig:seq-decision} en donne le déroulement.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[x=1cm,y=0.74cm]
+  \foreach \x/\n/\t in {0/c/Tâche 3 h,3.5/o/Règle (orderpoint),7.5/a/Agent,10.7/s/stock.rule,13.6/p/Achats}{
+    \node[bloc] (\n) at (\x,0) {\t}; \draw[vie] (\n.south) -- (\x,-9.3);}
+  \draw[msg] (0,-1.2) -- node[above]{règles confiées à un agent} (3.5,-1.2);
+  \draw[msg] (3.5,-2) -- node[above]{situation réelle} (7.5,-2);
+  \draw[msg] (7.5,-2.6) -- ++(0.6,0) -- ++(0,-0.5) node[right,pos=.5]{\texttt{observe()}, réseau} -- ++(-0.55,0);
+  \draw[msg,dashed] (7.5,-3.8) -- node[above]{quantité, fiabilité} (3.5,-3.8);
+  \draw[msg] (3.5,-4.4) -- ++(0.6,0) -- ++(0,-0.5) node[right,pos=.5]{enregistrer la décision du jour} -- ++(-0.55,0);
+  \draw[msg] (3.5,-5.9) -- node[above,pos=.3]{approvisionner (mode \emph{auto})} (10.7,-5.9);
+  \draw[msg] (10.7,-6.6) -- node[above]{ligne d'achat} (13.6,-6.6);
+  \draw[msg,dashed] (13.6,-7.4) -- node[above,pos=.75]{demande de prix} (3.5,-7.4);
+  \draw[msg] (0,-8.5) -- node[above,pos=.35]{confirmer si le montant est sous la limite} (13.6,-8.5);
+\end{tikzpicture}
+\caption{De la décision quotidienne à la commande d'achat}\label{fig:seq-decision}
+\end{figure}
+
+L'agent ne crée pas lui-même la commande. Il transmet une quantité à \code{stock.rule}, le mécanisme standard d'Odoo, qui choisit le fournisseur, applique le prix et le multiple, calcule la date et regroupe les produits d'un même fournisseur sur une seule demande de prix. L'achat obtenu est donc identique à celui que créerait Odoo, avec en plus l'origine de la décision.
+
+\subsection{Deux modes, un contrôle humain}
+Avec le déclenchement \emph{manuel}, la décision reste une \textbf{suggestion} à valider ou à refuser. Avec le déclenchement \emph{automatique}, elle crée une demande de prix. Celle-ci n'est confirmée auprès du fournisseur que si son montant ne dépasse pas la limite fixée par la société, limite qui vaut 1\,000 par défaut. La double validation d'Odoo est toujours respectée. La figure~\ref{fig:etats} résume les états d'une décision.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}
+  \node[circle,fill=encre,inner sep=3pt] (i) at (0,0) {};
+  \node[etat] (n) at (4,1.7) {Rien à commander};
+  \node[etat] (s) at (4,0) {Suggérée};
+  \node[etat] (f) at (4,-1.7) {Échouée};
+  \node[etat,draw=mizanor,fill=mizanor!15] (o) at (10,1.7) {Commandée};
+  \node[etat,fill=grisclair,draw=gris] (r) at (10,0) {Refusée};
+  \node[etat,fill=grisclair,draw=gris] (e) at (10,-1.7) {Expirée};
+  \draw[lien] (i) -- node[note,sloped,above]{quantité nulle} (n);
+  \draw[lien] (i) -- node[note,above]{manuel} (s);
+  \draw[lien] (i) -- node[note,sloped,below]{erreur} (f);
+  \draw[lien] (s) -- node[note,sloped,above]{validée} (o);
+  \draw[lien] (s) -- node[note,above]{refusée} (r);
+  \draw[lien] (s) -- node[note,sloped,below]{nouvelle décision} (e);
+  \draw[lien] (i) to[out=70,in=160] node[note,above]{automatique} (o.north west);
+\end{tikzpicture}
+\caption{États possibles d'une décision}\label{fig:etats}
+\end{figure}
+
+\subsection{Protections}
+Passer d'un simulateur à de vraies commandes impose des précautions.
+
+\paragraph{Pas de double commande.} Une contrainte d'unicité de PostgreSQL limite chaque produit à une décision par jour et par entrepôt. La décision est écrite \emph{avant} la commande : si deux tâches s'exécutent en même temps, la seconde échoue sans rien commander.
+
+\paragraph{Pas de double gestion.} Odoo continue d'exécuter ses propres règles. L'extrait~\ref{lst:scheduler} montre comment les produits confiés à un agent en sont retirés, sauf si une personne commande elle-même.
+
+\begin{lstlisting}[style=python,caption={Produits d'agents exclus du planificateur (\texttt{stock\_orderpoint.py}, abrégé)},label=lst:scheduler]
+def _procure_orderpoint_confirm(self, *args, **kwargs):
+    rules = self
+    if not self.env.context.get('manual_replenishment'):
+        managed = {(product, warehouse) for product, warehouse
+                   in self.env['stock.warehouse.orderpoint'].sudo()._read_group(
+                       [('planning_mode', '=', 'agent'), ('product_id', 'in', self.product_id.ids)],
+                       ['product_id', 'warehouse_id'])}
+        rules = self.filtered(
+            lambda o: (o.product_id.sudo(), o.warehouse_id.sudo()) not in managed)
+    return super(StockWarehouseOrderpoint, rules)._procure_orderpoint_confirm(*args, **kwargs)
+\end{lstlisting}
+
+\paragraph{Agent peu fiable.} Un réseau peut mal se comporter dans une situation qu'il a rarement rencontrée. Avant de suivre une réponse, \mizan{} pose une question de contrôle : \emph{que commanderait cet agent si le stock était vide ?} S'il répond \og rien \fg{}, il n'est pas jugé fiable et le Min-Max réglé décide à sa place. La décision indique alors sa source.
+
+\paragraph{Erreurs isolées.} L'échec d'un produit est enregistré sur ce produit et n'empêche pas les autres d'être commandés.
+
+\subsection{Exemple réel : 19 et 20 décembre 2026}
+Le tableau~\ref{tab:decisions} reproduit les décisions enregistrées dans la base pour quatre composants.
+
+\begin{table}[htbp]\centering\small
+\caption{Décisions prises par \mizan{} les 19 et 20~décembre 2026}\label{tab:decisions}
+\begin{tabular}{@{}llrrrrl@{}}
+\toprule
+\entete Date & Composant & Stock & Attendu & Demande/jour & Décision & Commande\\
+\midrule
+19/12 & Serrure & 40 & 0 & 2,1 & 964$^{*}$ & P00157\\
+19/12 & Module LED & 0 & 0 & 11,4 & 718 & P00157\\
+19/12 & Tube d'acier & 150 & 0 & 45,0 & 716 & P00158\\
+19/12 & Tôle d'acier & 80 & 0 & 25,5 & 1\,360 & P00158\\
+\midrule
+20/12 & Serrure & 40 & 964 & 2,1 & 0 & --\\
+20/12 & Module LED & 0 & 718 & 12,1 & 0 & --\\
+20/12 & Tube d'acier & 150 & 716 & 44,8 & 716 & P00158\\
+20/12 & Tôle d'acier & 80 & 1\,360 & 25,3 & 0 & --\\
+\bottomrule
+\end{tabular}
+
+\smallskip{\footnotesize $^{*}$ L'agent proposait 0 ; jugé peu fiable, il a été remplacé par le Min-Max réglé (264/1\,004).}
+\end{table}
+
+Cet exemple illustre plusieurs mécanismes à la fois.
+\begin{itemize}
+  \item \textbf{Regroupement.} Les quatre décisions du 19~décembre ont produit deux commandes, une par fournisseur.
+  \item \textbf{Limite de montant.} La limite était alors fixée à 4\,000 pour la démonstration. P00157 (3\,726,00) a été confirmée automatiquement ; P00158 (8\,186,85) est restée en attente d'une personne.
+  \item \textbf{Garde-fou.} La serrure a été commandée par le Min-Max de secours.
+  \item \textbf{Mémoire des commandes en cours.} Le lendemain, trois agents ne commandent rien, car ils voient les livraisons attendues. Celui du tube recommande une quantité, parce que 866~unités ne couvrent que 19~jours de sa demande. Cette quantité s'ajoute à la demande de prix encore ouverte (figure~\ref{fig:cap-commande}).
+\end{itemize}
+
+\capture[0.84\textwidth]{decisions}{Journal des décisions des agents}{fig:cap-decisions}
+
+Les lignes \interface{Failed} de la figure~\ref{fig:cap-decisions} concernent des produits pour lesquels la méthode par agent avait été sélectionnée sans qu'aucun agent soit choisi. \mizan{} le signale au lieu de commander au hasard.
+
+\capture[0.84\textwidth]{commande}{Demande de prix P00158, créée par deux agents et en attente de validation}{fig:cap-commande}
+
+\section{Choisir la bonne méthode}
+
+Proposer quatre méthodes ne suffit pas : encore faut-il aider à choisir. Le bouton \interface{Estimate the Costs} simule, pour un produit, ce qu'aurait coûté chaque méthode disponible sur 180~jours. L'application \textbf{recommande la méthode la plus simple qui ne coûte pas nettement plus cher que la meilleure}. \og Nettement \fg{} signifie plus que l'incertitude et plus que 5\,\%. Elle ne change jamais une méthode d'elle-même.
+
+Cette règle traduit une position de fond : un agent demande un entraînement, se justifie moins facilement et vieillit. Il doit donc mériter sa place. L'écran \interface{Agents vs Min-Max} (figure~\ref{fig:cap-comparaison}) applique la même honnêteté à la comparaison d'ensemble, en indiquant ce que devient l'écart sans le produit qui pèse le plus.
+
+\capture[0.84\textwidth]{comparaison}{Comparaison des politiques sur la période de test}{fig:cap-comparaison}
+
+\section*{Conclusion}
+\mizan{} couvre ainsi toute la chaîne, de la vente enregistrée à la commande d'achat. Les agents y sont une méthode parmi d'autres, encadrée par des garde-fous et jugée sur le même critère. Le chapitre suivant présente le second module, qui rend ces données et ces modèles accessibles en langage naturel.

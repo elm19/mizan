@@ -1,0 +1,44 @@
+\cleardoublepage
+\tableofcontents
+\cleardoublepage
+\phantomsection\addcontentsline{toc}{chapter}{\listfigurename}
+\listoffigures
+\cleardoublepage
+\phantomsection\addcontentsline{toc}{chapter}{\listtablename}
+\listoftables
+\phantomsection\addcontentsline{toc}{chapter}{\lstlistlistingname}
+\begingroup\let\clearpage\relax\let\cleardoublepage\relax
+\lstlistoflistings
+\endgroup
+
+\chapter*{Abréviations et notations}
+\addcontentsline{toc}{chapter}{Abréviations et notations}
+\markboth{Abréviations et notations}{}
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}P{2.6cm}Y@{}}
+\toprule
+API & \emph{Application Programming Interface}, interface de programmation \\
+BM25 & \emph{Best Matching 25}, fonction de classement de textes \\
+CTE & \emph{Common Table Expression}, sous-requête nommée (\code{WITH}) \\
+DQN & \emph{Deep Q-Network} \\
+EOQ & \emph{Economic Order Quantity}, quantité économique de commande \\
+ERP & \emph{Enterprise Resource Planning}, progiciel de gestion intégré \\
+LLM & \emph{Large Language Model}, grand modèle de langue \\
+MAE, RMSE & Erreur absolue moyenne, racine de l'erreur quadratique moyenne \\
+MDP & \emph{Markov Decision Process}, processus de décision markovien \\
+ORM & \emph{Object-Relational Mapping}, correspondance objet-relationnel \\
+OWL & \emph{Odoo Web Library}, bibliothèque d'interface d'Odoo \\
+PPO & \emph{Proximal Policy Optimization} \\
+SQL & \emph{Structured Query Language} \\
+TSB & Méthode de Teunter, Syntetos et Babai \\
+\midrule
+$D$, $\sigma_D$ & demande moyenne par jour et son écart-type \\
+$L$, $\sigma_L$ & délai de livraison moyen et son écart-type, en jours \\
+$h$, $p$, $K$ & coûts : stockage par unité et par jour, rupture par unité, passation d'une commande \\
+$Q$ & quantité commandée \\
+$s$, $S$ & seuil et niveau de recomplètement (Min et Max dans Odoo) \\
+$SS$, $z$ & stock de sécurité, quantile de la loi normale centrée réduite \\
+$\tau$ & seuil de confiance sous lequel le copilote s'abstient \\
+\bottomrule
+\end{tabularx}
+\end{center}

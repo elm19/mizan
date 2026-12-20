@@ -1,0 +1,27 @@
+\chapter{Guide d'installation}
+\label{ann:installation}
+
+\textbf{Prérequis :} Docker avec Compose, environ 8~Go de mémoire et le port 8069 libre. Pour les moteurs locaux du copilote, Ollama doit être installé sur la machine.
+
+\begin{enumerate}
+  \item Créer le fichier \fichier{.env} à la racine : mot de passe de la base (\code{DB_PASSWORD}) et, pour le copilote, jeton partagé (\code{MIZAN_COPILOT_TOKEN}), connexion en lecture seule (\code{MIZAN_COPILOT_DSN}) et mode (\code{MIZAN_COPILOT_MODE}, valant \code{local} ou \code{api}). Ce fichier ne doit jamais être publié.
+  \item Construire et démarrer les services, puis installer les modules :
+\end{enumerate}
+\begin{lstlisting}[language=bash]
+docker compose up -d --build
+docker exec odoo20 /entrypoint.sh odoo -d db --no-http -p 8071 \
+    --max-cron-threads=0 --stop-after-init -i stock_demand_forecast,mizan_copilot
+docker restart odoo20
+\end{lstlisting}
+\begin{enumerate}\setcounter{enumi}{2}
+  \item Créer les vues et le rôle de lecture avec les migrations de \fichier{copilot_service/migrations}, à l'aide du script \fichier{migrate.py}.
+  \item Ouvrir \fichier{http://localhost:8069}, puis renseigner l'adresse et le jeton du service dans les réglages \interface{Mizan}.
+  \item Dans \interface{Replenishment > Products}, choisir une méthode pour chaque produit et cliquer sur \interface{Update}.
+\end{enumerate}
+
+\textbf{Tests.} Ils s'exécutent sur une copie de la base, jamais sur la base de travail :
+\begin{lstlisting}[language=bash]
+docker exec odoo20 /entrypoint.sh odoo -d copie_de_test --no-http -p 8075 \
+    --max-cron-threads=0 --stop-after-init \
+    --test-tags /stock_demand_forecast,/mizan_copilot
+\end{lstlisting}

@@ -1,0 +1,31 @@
+\chapter*{Introduction générale}
+\addcontentsline{toc}{chapter}{Introduction générale}
+\markboth{Introduction générale}{}
+
+Toute entreprise qui achète des composants pour fabriquer ou revendre des produits se pose chaque jour la même question : faut-il commander aujourd'hui, et combien ? Commander trop tôt ou en trop grande quantité immobilise du capital et de l'espace. Commander trop tard provoque une rupture, donc une vente perdue ou un atelier arrêté. La bonne réponse dépend d'éléments qui changent sans cesse : la demande, les délais des fournisseurs, les commandes déjà en route et les coûts de chaque produit.
+
+Les progiciels de gestion intégrés (ERP) disposent de toutes ces données. Pourtant, l'outil qu'ils proposent par défaut se limite le plus souvent à une règle simple : lorsque le stock passe sous un minimum, commander de quoi remonter à un maximum. Ces deux seuils sont saisis à la main et vieillissent rapidement. Par ailleurs, l'acheteur qui souhaite comprendre une situation doit parcourir plusieurs écrans ou solliciter un spécialiste capable d'écrire une requête.
+
+Ce projet, réalisé dans le cadre du module IA513 -- Projet d'Expertise, part de ce double constat et cherche à répondre à la question suivante :
+
+\begin{retenir}[Problématique]
+Comment un ERP peut-il aider un acheteur à décider quand et combien commander, en tirant parti de ses propres données, tout en gardant la décision explicable et placée sous le contrôle d'une personne ?
+\end{retenir}
+
+Notre réponse s'appelle \mizan{}, un mot arabe qui désigne la balance : approvisionner revient en effet à équilibrer des coûts opposés. Le système est intégré à Odoo~20 et se compose de deux modules.
+
+\begin{itemize}
+  \item \textbf{\mizan{}} prévoit la demande, calcule les niveaux de stock, entraîne des agents d'apprentissage par renforcement et transforme les décisions en commandes d'achat réelles.
+  \item \textbf{\copilot{}} répond aux questions posées en langage naturel sur les achats, les ventes et le stock, et explique les modèles entraînés par le premier module.
+\end{itemize}
+
+Les contributions de ce travail sont les suivantes :
+\begin{enumerate}
+  \item l'intégration, dans un même parcours, de quatre méthodes de réapprovisionnement qui partagent la même demande, les mêmes délais et les mêmes coûts ;
+  \item un simulateur de stock fondé sur les données réelles de chaque produit, et le même code d'observation pour l'entraînement et pour la décision réelle ;
+  \item un protocole de comparaison rigoureux, avec une période de test que ni les agents ni les réglages n'ont vue ;
+  \item un copilote Text-to-SQL qui vérifie chaque requête, mesure sa confiance et sait s'abstenir ;
+  \item une analyse critique des résultats, qui distingue ce que les agents apportent réellement de ce qu'un meilleur usage des méthodes classiques suffit à obtenir.
+\end{enumerate}
+
+Le rapport est organisé en huit chapitres. Le premier présente le contexte et les besoins. Le deuxième rappelle les fondements théoriques utiles. Le troisième décrit l'architecture générale. Les chapitres~4 et~5 sont consacrés au module \mizan{} : d'abord la prévision et le calcul des niveaux, puis les agents et les commandes. Le chapitre~6 présente \copilot{}. Le chapitre~7 montre comment les deux modules fonctionnent ensemble. Le chapitre~8 expose les tests, les résultats et leurs limites. Une conclusion générale dresse le bilan et ouvre des perspectives.

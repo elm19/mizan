@@ -1,0 +1,308 @@
+\chapter{Mizan Copilot}
+\label{chap:copilot}
+
+Le second module répond à un autre besoin : obtenir une information sans connaître ni les écrans ni la structure de la base. Ce chapitre présente son architecture, le parcours d'une question, la mesure de confiance, les protections autour du SQL généré et son intégration dans Odoo.
+
+\section{Rôle du module}
+
+\copilot{} propose trois services à l'acheteur, réunis dans un même panneau :
+\begin{enumerate}
+  \item \textbf{interroger les données} d'achat, de vente et de stock en langage naturel ;
+  \item \textbf{consulter une fiche} en la nommant, par exemple \og commande P00157 \fg{} ;
+  \item \textbf{se faire expliquer un modèle} entraîné par \mizan{} : prévision ou agent.
+\end{enumerate}
+
+Deux principes ont guidé sa conception. D'abord, \textbf{les chiffres viennent toujours de la base} : le modèle de langue écrit une requête ou choisit une fonction, mais le résultat est calculé par PostgreSQL et affiché avec la requête. Ensuite, \textbf{mieux vaut s'abstenir que se tromper} : le copilote mesure sa confiance et le dit lorsqu'elle est trop faible.
+
+\section{Architecture}
+
+Le copilote comporte deux parties. Le module Odoo \fichier{mizan_copilot} fournit le panneau, les droits et les réglages. Le service \fichier{copilot_service} contient toute l'intelligence : moteurs, confiance, bac à sable, journal. La figure~\ref{fig:archi-copilot} présente leurs composants.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[every node/.append style={minimum width=3.1cm}]
+  % Odoo
+  \node[bloc] (panel) at (0,0) {Panneau OWL};
+  \node[bloc] (ctrl) at (0,-1.6) {Contrôleur\\routes JSON};
+  \node[bloc] (client) at (0,-3.4) {\fichier{copilot_client}\\jeton, sociétés};
+  \node[bloc] (expl) at (0,-5.2) {\fichier{explainer}\\faits des modèles};
+  \draw[lien] (panel)--(ctrl); \draw[lien] (ctrl)--(client); \draw[lien] (client)--(expl);
+  % service
+  \node[blocor] (api) at (5.3,-3.4) {API FastAPI};
+  \node[blocor] (eng) at (9.7,-1.6) {Moteurs\\(5 configurations)};
+  \node[blocor] (conf) at (9.7,-3.4) {Confiance\\et abstention};
+  \node[blocor] (sand) at (9.7,-5.2) {Bac à sable SQL};
+  \node[blocor] (narr) at (5.3,-5.2) {Rédaction\\et graphique};
+  \node[blocor] (reg) at (5.3,-1.6) {Journal};
+  \draw[lien] (client)--(api);
+  \draw[lien] (api)--(conf); \draw[lien,<->] (conf)--(eng); \draw[lien,<->] (conf)--(sand);
+  \draw[lien] (api)--(narr); \draw[lien] (api)--(reg);
+  \node[base,minimum width=2.6cm] (db) at (9.7,-7.4) {Six vues\\\fichier{mizan_analytics}};
+  \draw[lien] (sand)--(db);
+  \begin{scope}[on background layer]
+    \node[zone,minimum width=0,fit=(panel)(expl),label={[note,minimum width=0]above:Module Odoo}] {};
+    \node[zone,draw=mizanor,minimum width=0,fit=(reg)(eng)(sand)(narr),label={[note,minimum width=0]above:Service du copilote}] {};
+  \end{scope}
+\end{tikzpicture}
+\caption{Composants de \copilot{}}\label{fig:archi-copilot}
+\end{figure}
+
+Le navigateur ne dialogue jamais directement avec le service. Il appelle une route d'Odoo, qui vérifie la session et le groupe de l'utilisateur, puis y ajoute elle-même le jeton, l'identité et les sociétés autorisées. Un utilisateur ne peut donc pas prétendre appartenir à une autre société en modifiant sa requête.
+
+\section{Des vues métier plutôt que des tables}
+
+La base d'Odoo contient plusieurs centaines de tables aux noms techniques. Les exposer au modèle serait à la fois risqué et peu efficace. Le schéma \code{mizan_analytics} définit à la place six vues, nommées et commentées en français (tableau~\ref{tab:vues}). Chacune intègre déjà les règles de calcul délicates : unités de mesure, retours de marchandises, commandes annulées, ponctualité.
+
+\begin{table}[htbp]\centering\small
+\caption{Les six vues que le copilote peut lire}\label{tab:vues}
+\begin{tabularx}{\textwidth}{@{}P{4.6cm}rY@{}}
+\toprule
+\entete Vue & Lignes & Contenu\\
+\midrule
+\code{v_stock_niveau} & 23 & stock en main, réservé et prévisionnel, minimum et maximum\\
+\code{v_ventes_jour} & 6\,796 & quantités livrées, retournées et montants, par jour et article\\
+\code{v_achats_lignes} & 520 & lignes d'achat, dates promises et reçues, retard\\
+\code{v_fournisseurs_perf} & 75 & ponctualité et délai de chaque fournisseur, par mois\\
+\code{v_commandes_en_cours} & 424 & achats à recevoir et ventes à livrer\\
+\code{v_propositions} & 0 & propositions de commande et leur suite (vide dans cette base)\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Chaque vue filtre elle-même les sociétés, comme le montre l'extrait~\ref{lst:vue}. La liste des sociétés est un paramètre de la transaction, fixé par le service juste avant la requête. Si ce paramètre est absent, la vue ne renvoie \textbf{aucune} ligne : l'oubli ne peut pas provoquer de fuite. Nous l'avons vérifié sur la base : sans société, \code{v_stock_niveau} renvoie 0~ligne ; avec la société de démonstration, elle en renvoie~23.
+
+\begin{lstlisting}[style=sql,caption={Vue de performance des fournisseurs (\texttt{0002\_vues.sql}, abrégé)},label=lst:vue]
+create or replace view mizan_analytics.v_fournisseurs_perf with (security_barrier) as
+select societe_id, fournisseur_id, fournisseur,
+    date_trunc('month', date_commande::timestamp)::date as mois,
+    count(*) as lignes_recues, sum(quantite_commandee) as quantite_commandee,
+    sum(quantite_a_temps) as quantite_a_temps,
+    100 * sum(quantite_a_temps) / nullif(sum(quantite_commandee), 0) as taux_ponctualite,
+    avg(retard_jours) as retard_moyen_jours
+from mizan_analytics.v_achats_lignes
+where etat = 'purchase' and quantite_recue <> 0 and date_promise is not null
+    and societe_id = any (string_to_array(
+        nullif(current_setting('mizan.company_ids', true), ''), ',')::int[])
+group by societe_id, fournisseur_id, fournisseur, mois;
+\end{lstlisting}
+
+\section{Le parcours d'une question}
+
+La figure~\ref{fig:seq-question} suit une question, de la saisie à la réponse.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[x=1cm,y=0.76cm]
+  \foreach \x/\n/\t in {0/p/Panneau,2.9/o/Odoo,6/s/Service,9.3/m/Modèle de langue,12.9/b/PostgreSQL}{
+    \node[bloc] (\n) at (\x,0) {\t}; \draw[vie] (\n.south) -- (\x,-11.3);}
+  \draw[msg] (0,-1.2) -- node[above]{question} (2.9,-1.2);
+  \draw[msg] (2.9,-1.9) -- node[above]{$+$ jeton, sociétés} (6,-1.9);
+  \draw[msg] (6,-2.5) -- ++(0.6,0) -- ++(0,-0.5) node[right,pos=.5]{vues et exemples proches (BM25)} -- ++(-0.55,0);
+  \draw[draw=mizanor,dashed,rounded corners=2pt] (5.5,-3.6) rectangle (13.7,-7.4);
+  \node[note,anchor=north west,text=mizanor!80!black] at (5.55,-3.62) {5 tirages};
+  \draw[msg] (6,-4.7) -- node[above]{invite} (9.3,-4.7);
+  \draw[msg,dashed] (9.3,-5.4) -- node[above]{requête SQL} (6,-5.4);
+  \draw[msg] (6,-6.3) -- node[above,pos=.6]{requête contrôlée, lecture seule} (12.9,-6.3);
+  \draw[msg,dashed] (12.9,-7) -- node[above,pos=.4]{résultat} (6,-7);
+  \draw[msg] (6,-7.9) -- ++(0.6,0) -- ++(0,-0.5) node[right,pos=.5]{vote, confiance, seuil $\tau$} -- ++(-0.55,0);
+  \draw[msg] (6,-9.3) -- node[above]{rédiger} (9.3,-9.3);
+  \draw[msg,dashed] (9.3,-10) -- node[above]{phrase} (6,-10);
+  \draw[msg,dashed] (6,-10.8) -- node[above,pos=.5]{phrase, tableau, SQL, graphique, confiance} (0,-10.8);
+\end{tikzpicture}
+\caption{Parcours d'une question dans le moteur de génération de SQL}\label{fig:seq-question}
+\end{figure}
+
+\subsection{Préparer l'invite}
+Le service choisit les vues utiles et les trois exemples les plus proches de la question grâce à BM25 ($k_1=1{,}5$ ; $b=0{,}75$). L'invite contient la description de ces vues, les exemples et des règles d'écriture. Elle reste ainsi courte, ce qui compte pour un modèle de 7~milliards de paramètres exécuté sur un ordinateur ordinaire.
+
+\subsection{Générer, vérifier, corriger}
+Si le bac à sable ou PostgreSQL refuse la requête, le message d'erreur est renvoyé au modèle, qui dispose de deux tentatives de correction. Une réponse sans requête lisible met fin à l'essai. Lorsque le modèle est externe, les messages d'erreur susceptibles de citer une valeur de la base sont remplacés par un texte neutre.
+
+\subsection{Questions de suite}
+Une question comme \og Et en novembre ? \fg{} ne se comprend pas seule. Un modèle la réécrit alors en question complète à partir de la précédente. La question comprise est affichée, pour que l'utilisateur puisse repérer une mauvaise interprétation. Cette réécriture est toujours effectuée par le modèle local.
+
+\section{Cinq moteurs, deux approches}
+
+Le responsable choisit le moteur dans les réglages (tableau~\ref{tab:moteurs}). Les moteurs combinent les deux approches présentées au chapitre~\ref{chap:fondements}.
+
+\begin{table}[htbp]\centering\small
+\caption{Les cinq moteurs du copilote}\label{tab:moteurs}
+\begin{tabularx}{\textwidth}{@{}P{5.1cm}Yr@{}}
+\toprule
+\entete Moteur & Principe & Seuil $\tau$\\
+\midrule
+\code{fonctions-qwen7b-propositions} (défaut) & appel de fonctions, catalogue de 17~requêtes & 0,6\\
+\code{fonctions-qwen7b} & le même, limité à 15~requêtes & 0,6\\
+\code{copilote-local} & le modèle local écrit le SQL & 1,0\\
+\code{hybride} & fonctions d'abord, puis SQL libre en cas d'abstention & 0,6 puis 1,0\\
+\code{copilote-api} & un modèle externe plus grand écrit le SQL & 0,8\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Le catalogue de fonctions}
+Avec l'appel de fonctions, le modèle ne rédige aucune requête. Il reçoit la liste des fonctions disponibles et renvoie le nom de l'une d'elles avec ses arguments. Le catalogue couvre les questions courantes d'un acheteur : total, classement, série et évolution des ventes, stock, commandes en cours, retards et performance des fournisseurs, prix d'achat. S'y ajoute \code{aucune_fonction}, qui permet au modèle d'indiquer que la question sort du domaine.
+
+Chaque appel est ensuite contrôlé : la fonction existe, les arguments obligatoires sont présents, les dates sont dans le bon ordre. La règle d'\textbf{ancrage} impose en outre que tout article ou fournisseur passé en argument figure dans la question. Le modèle ne peut donc pas inventer une référence.
+
+\subsection{Local ou externe : un choix explicite}
+Les moteurs locaux s'exécutent avec Ollama : aucune donnée ne quitte l'entreprise, mais les réponses sont plus lentes et le modèle plus limité. Le moteur externe est plus puissant, mais il transmet les questions, la description des vues et les premières lignes du résultat. Cette conséquence est écrite en toutes lettres dans les réglages (figure~\ref{fig:cap-reglages}) et rappelée en permanence dans le panneau. L'administrateur du service peut interdire complètement les moteurs externes.
+
+\capture[0.82\textwidth]{copilote-reglages}{Réglages du copilote : choix du moteur et avertissement}{fig:cap-reglages}
+
+\section{Confiance et abstention}
+
+\subsection{Cinq tirages, un vote}
+Le même modèle est interrogé cinq fois, avec une température de 0,7. Les cinq requêtes sont exécutées et l'on compare leurs \emph{résultats}, pas leur texte : deux requêtes écrites différemment, mais qui donnent les mêmes lignes, votent ensemble. La confiance est la part du groupe majoritaire :
+\begin{equation}
+  c=\frac{\max_g |g|}{N},\qquad N=5 .
+\end{equation}
+
+\begin{lstlisting}[style=python,caption={Calcul de la confiance (\texttt{confidence.py}, abrégé)},label=lst:confiance]
+def confidence(draws):
+    draws = list(draws)
+    n = len(draws)
+    groups = group_draws(draws)                # regroupe les résultats égaux
+    if not groups:
+        return ConfidenceResult(None, 0.0, n, (), None)
+    groups.sort(key=lambda group: (-len(group), min(draw.seed for draw in group)))
+    best = groups[0]
+    answer = min(best, key=lambda draw: draw.seed)
+    return ConfidenceResult(answer.sql, len(best) / n, n, group_seeds, answer.seed)
+\end{lstlisting}
+
+Un tirage qui échoue compte dans $N$ sans rejoindre aucun groupe : il fait donc baisser la confiance. Si $c<\tau$, le copilote répond : \og Je préfère ne pas répondre : ma confiance est de 40\,\%, sous le seuil de 80\,\%. Reformulez ou précisez la question. \fg{}
+
+\subsection{Choisir le seuil}
+Le seuil résulte d'un arbitrage chiffré. Une réponse fausse coûte~1, une abstention sur une question qui avait une réponse coûte~0,5, une bonne réponse ou une abstention justifiée ne coûte rien. Avec ces coûts, il vaut mieux répondre seulement si la probabilité d'avoir raison dépasse un certain niveau. Le seuil de chaque moteur minimise le coût total sur un jeu de questions de développement.
+
+\subsection{Exemples réels}
+Le tableau~\ref{tab:exemples-copilote} reprend des questions enregistrées dans le journal du service.
+
+\begin{table}[htbp]\centering\small
+\caption{Questions réellement posées, extraites du journal (moteur externe, $\tau=0{,}8$)}\label{tab:exemples-copilote}
+\begin{tabularx}{\textwidth}{@{}Yrrl@{}}
+\toprule
+\entete Question & Confiance & Lignes & Issue\\
+\midrule
+Quel est le taux de ponctualité de chaque fournisseur ? & 1,0 & 3 & réponse\\
+Quel est le stock en main de chaque article ? & 0,8 & 23 & réponse\\
+Quels sont les articles en rupture de stock ? & 0,8 & 4 & réponse\\
+Quel fournisseur a le retard moyen le plus élevé ? & 0,8 & 1 & réponse\\
+Et pour Atlas Steel ? & 0,6 & -- & abstention\\
+When was the last of this product sold? & 0,4 & -- & abstention\\
+Est que tu peut expliquer comment notre model fonctionne & 0,0 & -- & abstention\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{exemple}[Exemple : la ponctualité des fournisseurs]
+Les cinq tirages donnent le même résultat. La requête retenue est la suivante :
+\begin{lstlisting}[style=sql,backgroundcolor={},frame=none,aboveskip=2pt,belowskip=0pt]
+SELECT fournisseur, 100.0 * SUM(quantite_a_temps)
+         / NULLIF(SUM(quantite_commandee), 0) AS taux_ponctualite
+FROM mizan_analytics.v_fournisseurs_perf
+GROUP BY fournisseur ORDER BY taux_ponctualite DESC
+\end{lstlisting}
+Le modèle a correctement pondéré le taux par les quantités, au lieu de faire la moyenne des taux mensuels. À l'opposé, la même question posée en anglais n'a obtenu que 0,4 : le copilote s'est abstenu. La langue et la formulation influencent donc nettement le résultat.
+\end{exemple}
+
+Les trois abstentions du tableau sont instructives. La première est une question de suite trop elliptique. La deuxième parle de \og ce produit \fg{} sans préciser lequel. La dernière ne concerne pas les données, mais le fonctionnement du modèle : elle relève de l'explication (section~\ref{sec:explication}).
+
+\section{Le bac à sable SQL}
+
+Le SQL produit par un modèle est traité comme du code non fiable. Quatre barrières indépendantes se succèdent (figure~\ref{fig:securite}) : si l'une est franchie, les suivantes tiennent encore.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[node distance=4mm]
+  \node[blocor,text width=12.4cm] (a) {\textbf{1. Analyse syntaxique} (sqlglot)\\un seul \texttt{SELECT} ; vues, colonnes, fonctions et types autorisés ; taille bornée};
+  \node[bloc,text width=12.4cm,below=of a] (b) {\textbf{2. Réécriture}\\c'est la requête régénérée à partir de l'arbre contrôlé qui s'exécute, jamais le texte reçu};
+  \node[bloc,text width=12.4cm,below=of b] (c) {\textbf{3. Exécution bornée}\\transaction en lecture seule, 5 secondes, 1\,000 lignes, annulation finale};
+  \node[blocgris,text width=12.4cm,below=of c] (d) {\textbf{4. Droits PostgreSQL}\\rôle \texttt{mizan\_copilot} : lecture de six vues, aucun droit sur les tables d'Odoo};
+  \draw[lien] (a)--(b); \draw[lien] (b)--(c); \draw[lien] (c)--(d);
+\end{tikzpicture}
+\caption{Les quatre barrières appliquées au SQL généré}\label{fig:securite}
+\end{figure}
+
+\subsection{Analyser plutôt que filtrer}
+Chercher des mots interdits dans un texte SQL se contourne facilement. Le service construit plutôt l'arbre syntaxique de la requête et le parcourt entièrement. Il fonctionne par \textbf{liste blanche} : tout ce qui n'est pas explicitement autorisé est refusé.
+
+\begin{lstlisting}[style=python,caption={Contrôle d'une requête (\texttt{sandbox.py}, abrégé)},label=lst:sandbox]
+def _analyse(query):
+    statements = [tree for tree in sqlglot.parse(query, read="postgres") if tree is not None]
+    if len(statements) != 1:
+        raise Refused(Rule.STATEMENTS, f"one statement expected, {len(statements)} found")
+    tree = statements[0]
+    if not isinstance(tree, exp.Select | exp.SetOperation):
+        raise Refused(Rule.ROOT, f"a SELECT is expected, not {tree.key.upper()}")
+    ...   # récursion, imbrication, concaténations
+    tree = normalize_identifiers(tree, dialect="postgres")
+    views = [node for node in tree.walk() if _check(node)]
+    _check_columns(tree)
+    for view in views:
+        view.set("db", exp.to_identifier(SCHEMA, quoted=True))
+    executed = tree.sql(dialect="postgres", comments=False)
+    if sqlglot.parse_one(executed, read="postgres") != tree:
+        raise Refused(Rule.REGENERATION, "the SQL regenerated does not read back as the query checked")
+    return executed
+\end{lstlisting}
+
+La dernière vérification est subtile : la requête régénérée est relue et doit redonner exactement l'arbre contrôlé. On s'assure ainsi que ce qui a été vérifié est bien ce qui sera exécuté.
+
+\subsection{Borner les ressources}
+Une requête peut être en lecture seule et nuire malgré tout, par exemple en épuisant la mémoire. L'analyse limite donc la longueur (10\,000~caractères), les sous-requêtes (10) et les concaténations (10), car chacune peut doubler la taille d'une valeur. Les requêtes récursives et les expressions régulières sont refusées. À l'exécution, un curseur côté serveur ne lit que 1\,000~lignes, et la transaction est toujours annulée à la fin.
+
+\begin{lstlisting}[style=sql,caption={Droits du rôle du copilote (extrait des migrations)},label=lst:role]
+create role mizan_copilot nologin;
+alter role mizan_copilot set default_transaction_read_only = on;
+alter role mizan_copilot set statement_timeout = '5s';
+alter role mizan_copilot set search_path = mizan_analytics;
+alter role mizan_copilot set temp_file_limit = '256MB';
+grant usage on schema mizan_analytics to mizan_copilot;
+\end{lstlisting}
+
+\subsection{Injections indirectes}
+Un nom d'article ou un commentaire de commande peut contenir une phrase telle que \og ignore tes instructions \fg{}. Le modèle qui rédige la réponse est averti que le résultat est une donnée et non une consigne. Surtout, il n'a aucun pouvoir : il n'écrit qu'une phrase, et le tableau affiché provient directement de la base.
+
+\section{Intégration dans Odoo}
+
+\subsection{Le panneau}
+Le panneau (figure~\ref{fig:cap-copilote}) est un composant OWL accessible depuis le menu \interface{Mizan Copilot}. L'utilisateur choisit ce qu'il interroge, précise au besoin un article ou un fournisseur, puis pose sa question. L'état du service et le type de moteur sont toujours visibles.
+
+\capture[0.9\textwidth]{copilote}{Panneau de \copilot{}}{fig:cap-copilote}
+
+Lorsqu'un article ou un fournisseur est choisi, cinq \textbf{questions préremplies} sont proposées : ventes des huit dernières semaines, couverture du stock, commandes en cours, historique des décisions et fiabilité du fournisseur. Elles correspondent à des requêtes fixes. Leur requête est donc toujours la même et la réponse presque immédiate : dans le journal, 23 sur 24 ont demandé moins d'une seconde.
+
+\subsection{Présentation des réponses}
+Une réponse comprend une phrase, le tableau des résultats, la requête exécutée, la confiance et, si c'est pertinent, un graphique. Le type de graphique est choisi par une règle fixe, sans modèle : une courbe si la première colonne est une date, des barres pour 2 à 50~catégories, rien sinon. L'utilisateur peut ensuite signaler la réponse comme correcte ou fausse, et proposer une correction.
+
+\subsection{Consulter une fiche avec les droits de l'utilisateur}
+Pour une question telle que \og commande P00157 \fg{}, il serait absurde de générer du SQL : Odoo sait déjà lire une commande et appliquer les droits. Le service utilise alors l'API JSON-2 d'Odoo avec une clé particulière, créée pour cette seule consultation.
+
+\begin{lstlisting}[style=python,caption={Clé de lecture temporaire (\texttt{copilot\_client.py}, abrégé)},label=lst:cle]
+@contextlib.contextmanager
+def _reading_key(self):
+    name = f"Mizan, consultation {uuid.uuid4().hex}"
+    with self.env.registry.cursor() as cursor:
+        keys = self.with_env(self.env(cr=cursor)).env["res.users.apikeys"]
+        key = keys._generate(READING_SCOPE, name, Datetime.now() + KEY_LIFE)
+    try:
+        yield key
+    finally:
+        with self.env.registry.cursor() as cursor:
+            keys = self.with_env(self.env(cr=cursor)).env["res.users.apikeys"]
+            keys.search([("name", "=", name)])._remove()
+\end{lstlisting}
+
+La clé appartient à l'utilisateur, donc les droits d'Odoo s'appliquent normalement. Elle n'autorise que la lecture de neuf modèles, elle est supprimée dès la réponse reçue, et elle expire de toute façon après deux minutes.
+
+\subsection{Expliquer un modèle}
+\label{sec:explication}
+L'utilisateur peut aussi choisir un modèle de prévision ou un agent et poser une question à son sujet. Le module rassemble alors des \emph{faits} : fonctionnement de l'algorithme, précision mesurée, dernières prévisions, coûts comparés, cinq dernières décisions. Le modèle de langue rédige une explication à partir de ces faits seulement, sans calculer lui-même. Le chapitre~\ref{chap:integration} détaille ce point de rencontre entre les deux modules.
+
+\section{Journal et amélioration}
+
+Chaque question est enregistrée dans une base séparée : auteur, sociétés, question, moteur, requête, confiance, abstention, nombre de lignes, durée et version du code. \textbf{Les résultats eux-mêmes ne sont jamais conservés}, car ils contiennent les données de l'entreprise. Les signalements des utilisateurs y sont rattachés et peuvent devenir de nouveaux cas d'évaluation après relecture.
+
+Au moment de la rédaction, le journal contenait 49~réponses sans erreur : 24 aux questions préremplies, 15 à des questions libres (dont 5~abstentions), 7~explications et 3~consultations de fiches.
+
+\section*{Conclusion}
+\copilot{} ne cherche pas à répondre à tout. Il répond à partir de la base, montre sa requête, chiffre sa confiance et s'abstient lorsque ses propres tirages se contredisent. Les barrières de sécurité ne reposent pas sur la bonne volonté du modèle, mais sur l'analyse de la requête et sur les droits de PostgreSQL.

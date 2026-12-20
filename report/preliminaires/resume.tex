@@ -1,0 +1,31 @@
+\chapter*{Résumé}
+\addcontentsline{toc}{chapter}{Résumé}
+\markboth{Résumé}{}
+
+Décider \emph{quand} commander et \emph{combien} commander reste, dans beaucoup d'entreprises, une affaire de seuils fixes saisis une fois et rarement revus. Ce rapport présente \mizan{}, un système d'aide à l'approvisionnement intégré à l'ERP Odoo~20 et composé de deux modules.
+
+Le premier module, \mizan{}, transforme l'historique des ventes en décisions d'achat. Il propose quatre méthodes de complexité croissante : seuils manuels, historique des ventes, prévision de la demande au moyen de six algorithmes, et agents d'apprentissage par renforcement profond (DQN et PPO) entraînés dans un simulateur construit à partir des données réelles de chaque produit. Les décisions aboutissent à de véritables commandes Odoo, sous le contrôle d'une personne.
+
+Le second module, \copilot{}, permet d'interroger les données en langage naturel. La question est traduite en une requête SQL vérifiée, exécutée en lecture seule dans un bac à sable ; le système s'abstient lorsque sa confiance est insuffisante.
+
+Sur dix composants et six mois tenus à l'écart de l'apprentissage, les agents réduisent le coût journalier d'environ 43\,\% par rapport à une politique \sS{} réglée une seule fois. L'analyse montre toutefois que ce gain provient presque entièrement d'un seul produit, et que la prise en compte des coûts et des délais réels dans les méthodes classiques apporte l'essentiel du progrès. Ce constat, issu de données de démonstration, est la principale conclusion du projet : avant de recourir à une méthode complexe, il faut bien utiliser la méthode simple.
+
+\medskip
+\noindent\textbf{Mots-clés :} gestion des stocks, prévision de la demande, apprentissage par renforcement, DQN, PPO, Text-to-SQL, ERP, Odoo.
+
+\begin{otherlanguage}{english}
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+\markboth{Abstract}{}
+
+In many companies, deciding \emph{when} and \emph{how much} to order still relies on fixed thresholds that are entered once and seldom revised. This report presents \mizan{}, a replenishment decision-support system integrated into the Odoo~20 ERP and made of two modules.
+
+The first module, \mizan{}, turns sales history into purchasing decisions. It offers four methods of increasing complexity: manual thresholds, sales history, demand forecasting with six algorithms, and deep reinforcement learning agents (DQN and PPO) trained in a simulator built from the actual data of each product. Decisions lead to genuine Odoo purchase orders, under human control.
+
+The second module, \copilot{}, lets users query their data in natural language. Each question is translated into a checked SQL query, run read-only inside a sandbox, and the system abstains when its confidence is too low.
+
+On ten components and six months withheld from training, the agents reduce the daily cost by about 43\,\% compared with an \sS{} policy tuned once. However, our analysis shows that this gain comes almost entirely from a single product, and that feeding actual costs and lead times into the classical methods brings most of the improvement. This finding, obtained on demonstration data, is the main conclusion of the project: before turning to a complex method, one should first make good use of the simple one.
+
+\medskip
+\noindent\textbf{Keywords:} inventory management, demand forecasting, reinforcement learning, DQN, PPO, Text-to-SQL, ERP, Odoo.
+\end{otherlanguage}

@@ -1,0 +1,31 @@
+\chapter*{Conclusion générale et perspectives}
+\addcontentsline{toc}{chapter}{Conclusion générale et perspectives}
+\markboth{Conclusion générale et perspectives}{}
+
+\section*{Bilan}
+Ce projet partait d'une question pratique : comment aider un acheteur à décider quand et combien commander, à partir des données de son ERP, sans lui retirer la décision ? Nous y avons répondu par un système intégré à Odoo~20, composé de deux modules complémentaires.
+
+\mizan{} couvre la chaîne complète du réapprovisionnement. Il reconstitue la demande à travers les nomenclatures, la prévoit avec six algorithmes mesurés sur des ventes cachées, et calcule un minimum et un maximum à partir des coûts et des délais réels. Il entraîne aussi des agents DQN et PPO dans un simulateur propre à chaque produit, puis transforme leurs décisions en commandes d'achat contrôlées.
+
+\copilot{} rend ces données accessibles en langage naturel. Il montre ses requêtes, mesure sa confiance, s'abstient lorsqu'elle est insuffisante et n'interroge la base qu'à travers des vues en lecture seule.
+
+Sur la période de test, les agents coûtent 42 à 44\,\% de moins qu'un Min-Max réglé une seule fois. Nos analyses montrent toutefois que ce gain vient presque entièrement d'un produit, et qu'un Min-Max recalculé chaque mois avec les bons paramètres obtient une grande partie du même bénéfice. Nous avons préféré exposer cette nuance plutôt que de retenir le chiffre le plus favorable.
+
+\section*{Enseignements}
+Sur le plan technique, ce travail nous a confrontés à des questions que les exemples de cours abordent peu : faire partager le même code à l'entraînement et à la production, empêcher les données futures de s'infiltrer dans le passé, exécuter un calcul long sans bloquer un ERP, garantir l'unicité d'une commande quand deux tâches s'exécutent en même temps, ou traiter la sortie d'un modèle de langue comme du code non fiable.
+
+Sur le plan de la méthode, il nous a appris la valeur d'une référence sérieuse. Un agent comparé à une mauvaise règle paraît toujours excellent. Seules une référence bien réglée et une analyse produit par produit permettent de savoir ce qu'il apporte vraiment.
+
+\section*{Perspectives}
+Plusieurs prolongements nous semblent prioritaires :
+\begin{enumerate}
+  \item \textbf{Valider sur des données réelles}, en faisant d'abord fonctionner le système en mode suggestion, à côté des pratiques existantes.
+  \item \textbf{Refaire la comparaison sur de nouveaux mois}, afin d'obtenir un test aveugle de toutes les méthodes.
+  \item \textbf{Affiner les coûts} par produit, et faire entrer le coût de commande dans le calcul du cycle de réapprovisionnement.
+  \item \textbf{Décider pour plusieurs produits à la fois} : commandes groupées, remises, budget et place disponible.
+  \item \textbf{Surveiller les agents dans le temps}, pour détecter une demande trop éloignée de celle de l'entraînement et proposer un réentraînement.
+  \item \textbf{Améliorer la couverture du copilote}, avec un modèle local plus performant et un catalogue élargi, enrichi par les corrections des utilisateurs.
+  \item \textbf{Rapprocher encore les deux modules}, en exposant les prévisions et les décisions des agents dans les vues que le copilote peut interroger.
+\end{enumerate}
+
+Au-delà de ces pistes, ce projet nous a convaincus d'une idée : dans un outil d'aide à la décision, la qualité d'un modèle ne suffit pas. Il faut aussi qu'il sache dire ce qu'il a vu, combien il coûte et quand il vaut mieux ne pas le suivre. C'est ce qui permet à l'utilisateur de garder la balance en main.

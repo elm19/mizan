@@ -1,5 +1,5 @@
 {  # noqa: B018 (a manifest is one dictionary)
-    "name": "Mizan — Copilote",
+    "name": "Mizan Copilot",
     "version": "20.0.1.0.0",
     "category": "Supply Chain/Purchase",
     "summary": "Interroger les données d'achat, de vente et de stock en langage naturel",

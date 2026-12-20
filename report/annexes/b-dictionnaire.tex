@@ -1,0 +1,24 @@
+\chapter{Dictionnaire de données}
+\label{ann:dictionnaire}
+
+\begin{small}
+\begin{longtable}{@{}P{4.9cm}P{10.1cm}@{}}
+\caption{Modèles ajoutés à Odoo et champs principaux}\label{tab:dictionnaire}\\
+\toprule \entete Modèle & Champs principaux\\ \midrule \endfirsthead
+\toprule \entete Modèle & Champs principaux\\ \midrule \endhead
+\bottomrule \endfoot
+\code{demand.forecast.model} & \code{name}, \code{algorithm}, \code{training_months}, \code{use_trend}, \code{use_seasonality}, \code{retrain_frequency}\\
+\code{demand.forecast} & \code{product_id}, \code{warehouse_id}, \code{model_id}, \code{grain}, \code{parameters}, \code{accuracy}, \code{gain}, \code{bias}, \code{state} ; unique par produit, entrepôt, modèle et période\\
+\code{demand.forecast.line} & \code{forecast_id}, \code{date}, \code{period_type}, \code{actual_qty}, \code{forecast_qty}, \code{lower_qty}, \code{upper_qty}, \code{explanation}\\
+\code{demand.forecast.training} & \code{forecast_id}, \code{origin}, \code{duration}, et les mesures de qualité de chaque entraînement\\
+\code{stock.warehouse.orderpoint} (étendu) & \code{planning_mode}, \code{planning_model_id}, \code{planning_agent_id}, \code{planning_frequency}, \code{planning_service_level}, \code{planning_explanation}\\
+\code{stock.orderpoint.component} & \code{orderpoint_id}, \code{product_id}, \code{required_qty}, \code{missing_qty}\\
+\code{replenishment.agent} & \code{product_id}, \code{warehouse_id}, \code{algorithm}, \code{total_steps}, \code{seed}, \code{model_file}, \code{results}, \code{cost}, \code{tuned_cost}, \code{verdict}\\
+\code{replenishment.decision} & \code{date}, \code{product_id}, \code{agent_id}, \code{situation}, \code{agent_qty}, \code{quantity}, \code{source}, \code{state}, \code{purchase_line_id} ; unique par produit, entrepôt et jour\\
+\code{replenishment.evaluation} & agent évalué, période, scénario ; une ligne par politique dans \code{replenishment.evaluation.line}\\
+\code{replenishment.estimate} & coût estimé de chaque méthode d'un produit ; unique par produit et entrepôt\\
+\midrule
+\code{query_log} (journal) & \code{created_at}, \code{user_login}, \code{company_ids}, \code{question}, \code{engine}, \code{sql}, \code{confidence}, \code{abstained}, \code{row_count}, \code{latency_s}, \code{code_commit}\\
+\code{correction} (journal) & avis de l'utilisateur sur une réponse et correction proposée\\
+\end{longtable}
+\end{small}

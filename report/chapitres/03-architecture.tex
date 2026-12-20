@@ -1,0 +1,155 @@
+\chapter{Architecture générale et environnement}
+\label{chap:architecture}
+
+Ce chapitre donne une vue d'ensemble du système : les services qui le composent, les technologies employées, l'organisation du code, les données partagées et les principes de sécurité. Les chapitres suivants entreront dans le détail de chaque module.
+
+\section{Vue d'ensemble}
+
+Le système est déployé avec Docker Compose sous la forme de quatre conteneurs (figure~\ref{fig:deploiement}). Le premier exécute Odoo et ses deux modules additionnels, le deuxième la base de données de l'ERP. Le troisième est le service du copilote, une application Python indépendante. Le quatrième est une seconde base PostgreSQL, réservée au journal du copilote.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[node distance=9mm and 16mm]
+  \node[blocgris] (nav) at (0,0) {Navigateur\\de l'utilisateur};
+  \node[bloc,minimum width=4.6cm,minimum height=2.2cm] (odoo) at (5.2,0) {\textbf{odoo}\\Odoo 20 $+$ \mizan{}\\$+$ \copilot{} (port 8069)};
+  \node[base] (db) at (5.2,-3.5) {\textbf{db}\\PostgreSQL 17};
+  \node[blocor,minimum width=4.2cm,minimum height=2.2cm] (svc) at (11.2,0) {\textbf{copilot-service}\\FastAPI (port 8010)\\moteurs, bac à sable};
+  \node[base] (reg) at (11.2,-3.5) {\textbf{copilot-registry}\\PostgreSQL 17};
+  \node[blocgris] (llm) at (11.2,2.7) {Modèle de langue\\(Ollama local ou API)};
+  \draw[lien] (nav) -- node[note,above]{HTTP} (odoo);
+  \draw[lien] (odoo) -- node[note,left]{lecture et\\écriture} (db);
+  \draw[lien] ([yshift=3mm]odoo.east) -- node[note,above]{question} ([yshift=3mm]svc.west);
+  \draw[lien] ([yshift=-3mm]svc.west) -- node[note,below]{JSON-2} ([yshift=-3mm]odoo.east);
+  \draw[lien] (svc.south west) -- node[note,sloped,above]{rôle en lecture seule} (db.north east);
+  \draw[lien] (svc) -- node[note,right]{journal} (reg);
+  \draw[lien] (svc) -- node[note,right]{invites} (llm);
+  \begin{scope}[on background layer]
+    \node[zone,fit=(odoo)(db)(svc)(reg),inner sep=11pt,label={[note]below:Docker Compose}] {};
+  \end{scope}
+\end{tikzpicture}
+\caption{Architecture de déploiement : quatre services et leurs échanges}\label{fig:deploiement}
+\end{figure}
+
+Trois choix structurent cette architecture.
+
+\paragraph{Odoo reste le point d'entrée unique.} L'utilisateur ne quitte jamais l'ERP. Le service du copilote n'est publié que sur l'adresse locale de la machine, et n'est appelé que par le serveur Odoo.
+
+\paragraph{Le copilote est un service séparé.} Ses bibliothèques, ses temps de réponse et ses risques sont différents de ceux de l'ERP. S'il s'arrête, les ventes, les achats et les décisions de \mizan{} continuent. Séparer les processus permet aussi de lui donner un compte de base de données distinct, sans droit d'écriture.
+
+\paragraph{Les entraînements s'exécutent hors d'Odoo.} Un agent est entraîné dans un processus distinct, dans le même conteneur, qui n'importe ni Odoo ni la base. L'ERP lui transmet ses données dans un fichier et recueille le résultat (section~\ref{sec:file}).
+
+\begin{lstlisting}[style=yaml,caption={Extrait abrégé de \texttt{compose.yml}},label=lst:compose]
+services:
+  odoo:
+    build: .                       # image Odoo 20 + bibliothèques d'apprentissage
+    ports: ["8069:8069"]
+    volumes: ["odoo-data:/var/lib/odoo", "./addons:/mnt/extra-addons"]
+  db:
+    image: postgres:17
+  copilot-service:
+    ports: ["127.0.0.1:8010:8010"]  # local uniquement
+    environment:
+      MIZAN_COPILOT_DB: db
+      MIZAN_COPILOT_ODOO_URL: http://odoo:8069
+      MIZAN_REGISTRY_HOST: copilot-registry
+  copilot-registry:
+    image: postgres:17
+\end{lstlisting}
+
+\section{Technologies utilisées}
+
+\begin{table}[htbp]\centering\small
+\caption{Principales technologies et justification}\label{tab:technos}
+\begin{tabularx}{\textwidth}{@{}P{3.7cm}P{3.2cm}Y@{}}
+\toprule
+\entete Technologie & Version & Rôle et raison du choix\\
+\midrule
+Odoo & 20.0 & ERP hôte ; ses règles de stock et ses achats sont réutilisés\\
+Python & 3.12 & langage d'Odoo, des modèles et du service\\
+PostgreSQL & 17 & base de l'ERP et journal du copilote\\
+OWL, Chart.js & fournis par Odoo & tableaux de bord et panneau du copilote\\
+Gymnasium & 1.4.0 & interface standard de l'environnement simulé~\cite{towers2024}\\
+Stable-Baselines3 & 2.9.2 & implémentations éprouvées de DQN et PPO~\cite{raffin2021}\\
+PyTorch (CPU) & 2.16.0 & réseaux de neurones ; aucun GPU requis\\
+FastAPI & 0.168.3 & interface HTTP du service, validation des messages\\
+sqlglot & 30.41.0 & analyse syntaxique et contrôle du SQL généré\\
+Ollama, Qwen2.5-Coder 7B & modèle local & génération locale, les données restant sur la machine~\cite{hui2024}\\
+Docker Compose & -- & déploiement reproductible\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Les algorithmes de \emph{prévision}, eux, n'utilisent aucune bibliothèque scientifique : ils sont écrits en Python pur dans le dossier \fichier{tools/}. Les séries traitées comptent au plus quelques milliers de points, et ce choix évite une dépendance à chaque installation du module. Les bibliothèques lourdes ne servent qu'aux agents ; si elles manquent, le reste de \mizan{} continue de fonctionner et un message l'indique.
+
+\section{Organisation du code}
+
+Le projet compte trois ensembles principaux, présentés dans le tableau~\ref{tab:code}.
+
+\begin{table}[htbp]\centering\small
+\caption{Ensembles de code et volume (lignes, tests compris)}\label{tab:code}
+\begin{tabularx}{\textwidth}{@{}P{4.5cm}rrrY@{}}
+\toprule
+\entete Ensemble & Python & JavaScript & XML & Contenu\\
+\midrule
+\fichier{addons/stock_demand_forecast} & 12\,683 & 1\,046 & 2\,515 & module \mizan{}\\
+\fichier{addons/mizan_copilot} & 2\,558 & 1\,100 & 413 & module \copilot{}\\
+\fichier{copilot_service} & 23\,965 & -- & -- & service du copilote et vues SQL\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[node distance=5mm and 7mm,every node/.append style={minimum width=3.1cm}]
+  \node[bloc] (views) {\fichier{views/}, \fichier{static/}\\écrans, graphiques};
+  \node[bloc,right=of views] (models) {\fichier{models/}, \fichier{wizard/}\\règles métier Odoo};
+  \node[blocor,right=of models] (tools) {\fichier{tools/}\\prévision, formules};
+  \node[blocor,below=of tools] (rl) {\fichier{rl/}\\environnement, agents};
+  \node[blocgris,below=of models] (data) {\fichier{data/}, \fichier{security/}\\tâches, droits};
+  \node[blocgris,below=of views] (tests) {\fichier{tests/}\\tests automatiques};
+  \draw[lien] (views) -- (models);
+  \draw[lien] (models) -- (tools);
+  \draw[lien] (models.south east) -- node[note,below left=-1mm,minimum width=0]{} (rl.north west);
+  \draw[lien] (data) -- (models);
+  \begin{scope}[on background layer]
+    \node[zone,draw=mizanor,fit=(tools)(rl),minimum width=0,label={[note,minimum width=0]above:Python pur, sans Odoo}] {};
+  \end{scope}
+\end{tikzpicture}
+\caption{Couches du module \mizan{}}\label{fig:couches}
+\end{figure}
+
+La règle de séparation est la suivante : \textbf{les modèles Odoo rassemblent les données et enregistrent les résultats ; les calculs se trouvent dans du code qui ignore Odoo}. Les dossiers \fichier{tools/} et \fichier{rl/} reçoivent des listes et des dictionnaires, et renvoient des nombres. Les formules et l'environnement peuvent ainsi être testés en quelques millisecondes, et l'environnement s'exécute dans le processus d'entraînement sans charger l'ERP.
+
+\section{Données partagées}
+
+Aucune copie des données de l'ERP n'est faite : ventes, achats, réceptions, nomenclatures et stock sont lus dans les tables standard. \mizan{} y ajoute ses propres tables, dont le tableau~\ref{tab:tables} présente les principales. Le dictionnaire complet figure en annexe~\ref{ann:dictionnaire}.
+
+\begin{table}[htbp]\centering\small
+\caption{Principales tables ajoutées par \mizan{}}\label{tab:tables}
+\begin{tabularx}{\textwidth}{@{}P{4.9cm}rY@{}}
+\toprule
+\entete Modèle & Lignes & Rôle\\
+\midrule
+\code{demand.forecast} & 30 & un modèle entraîné pour un produit, un entrepôt et une période\\
+\code{demand.forecast.line} & 16\,035 & ventes et prévisions, période par période\\
+\code{replenishment.agent} & 22 & un agent DQN ou PPO, son réseau et ses résultats\\
+\code{replenishment.decision} & 12 & une décision par produit, entrepôt et jour\\
+\code{replenishment.evaluation} & 20 & une comparaison sur la période de test\\
+\code{replenishment.estimate} & 17 & le coût estimé de chaque méthode pour un produit\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+La base garantit elle-même les règles essentielles. Par exemple, une contrainte d'unicité sur le produit, l'entrepôt et la date empêche deux décisions le même jour, même si deux tâches s'exécutent en même temps.
+
+\section{Sécurité}
+\label{sec:securite-generale}
+
+\paragraph{Droits dans Odoo.} \mizan{} réutilise les groupes de l'application Stock : un utilisateur du stock consulte, un responsable crée, entraîne et règle. \copilot{} ajoute deux groupes, \interface{Acheteur Mizan} et \interface{Responsable Mizan}. Chaque table est en outre filtrée par société.
+
+\paragraph{Droits dans la base.} Le service du copilote se connecte avec un rôle PostgreSQL qui ne peut lire que six vues. Il ne possède pas le mot de passe de l'ERP.
+
+\paragraph{Secrets.} Les jetons et les mots de passe sont lus dans un fichier d'environnement exclu du dépôt. Les échanges entre Odoo et le service sont authentifiés par un jeton.
+
+\paragraph{Fichiers des agents.} Un réseau entraîné est un fichier qu'il faut charger ensuite. Il ne contient que des poids et il est relu dans un mode qui refuse tout objet exécutable (\code{weights_only=True}).
+
+\section*{Conclusion}
+L'architecture repose sur une idée simple : l'ERP reste au centre, et tout ce qui est long, lourd ou risqué s'exécute à côté de lui. Les deux chapitres suivants détaillent le module \mizan{}.

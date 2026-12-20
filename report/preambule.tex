@@ -1,0 +1,179 @@
+% ---------------------------------------------------------------------------
+%  Préambule : paquets, mise en page, styles des figures, du code et des tableaux
+% ---------------------------------------------------------------------------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[english,french]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{csquotes}
+\usepackage{textcomp}
+
+% --- Page -------------------------------------------------------------------
+\usepackage[a4paper,left=2.8cm,right=2.4cm,top=2.6cm,bottom=2.5cm,headheight=15pt]{geometry}
+\usepackage{setspace}
+\setstretch{1.18}
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{1.2em}
+\usepackage{emptypage}
+\raggedbottom
+\clubpenalty=10000
+\widowpenalty=10000
+
+% --- Couleurs ---------------------------------------------------------------
+\usepackage[table]{xcolor}
+\definecolor{mizan}{HTML}{0F5F6B}      % couleur principale
+\definecolor{mizanclair}{HTML}{E6F1F2}
+\definecolor{mizanor}{HTML}{C98A1B}    % accent
+\definecolor{encre}{HTML}{263238}
+\definecolor{gris}{HTML}{6B7780}
+\definecolor{grisclair}{HTML}{F4F6F7}
+\definecolor{serieA}{HTML}{2F6DB5}     % stockage
+\definecolor{serieB}{HTML}{D9722E}     % rupture
+\definecolor{serieC}{HTML}{2A9B7F}     % commande
+
+% --- Titres -----------------------------------------------------------------
+\usepackage{titlesec}
+\titleformat{\chapter}[display]
+  {\normalfont\color{mizan}}
+  {\Large\scshape Chapitre~\thechapter}{6pt}
+  {\Huge\bfseries\raggedright\hyphenpenalty=10000 }[\vspace{4pt}{\color{mizanor}\titlerule[1.4pt]}]
+\titleformat{name=\chapter,numberless}[display]
+  {\normalfont\color{mizan}}{}{0pt}
+  {\Huge\bfseries\raggedright\hyphenpenalty=10000 }[\vspace{4pt}{\color{mizanor}\titlerule[1.4pt]}]
+\titlespacing*{\paragraph}{0pt}{0.5ex plus .2ex}{0.8em}
+\usepackage{needspace,etoolbox}
+\pretocmd{\section}{\Needspace{9\baselineskip}}{}{}
+\pretocmd{\subsection}{\Needspace{6\baselineskip}}{}{}
+\titlespacing*{\chapter}{0pt}{-12pt}{22pt}
+\titleformat{\section}{\normalfont\Large\bfseries\color{mizan}}{\thesection}{0.7em}{}
+\titleformat{\subsection}{\normalfont\large\bfseries\color{encre}}{\thesubsection}{0.7em}{}
+\titleformat{\subsubsection}{\normalfont\normalsize\bfseries\color{gris}}{}{0em}{}
+\setcounter{secnumdepth}{2}
+\setcounter{tocdepth}{1}
+
+% --- En-têtes ---------------------------------------------------------------
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\chaptermark}[1]{\markboth{\chaptername~\thechapter~--~#1}{}}
+\fancyhead[L]{\small\color{gris}\nouppercase{\leftmark}}
+\fancyhead[R]{\small\color{mizan}\textbf{Mizan}}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\color{mizanor}\hrule width\headwidth height\headrulewidth}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0pt}}
+
+% --- Mathématiques, tableaux, listes -----------------------------------------
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,tabularx,longtable,array,multirow}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{R}{>{\raggedleft\arraybackslash}X}
+\renewcommand{\arraystretch}{1.18}
+\newcommand{\entete}{\rowcolor{mizanclair}}
+\usepackage{enumitem}
+\setlist{itemsep=2pt,topsep=3pt,parsep=1pt}
+
+% --- Figures ----------------------------------------------------------------
+\usepackage{graphicx}
+\graphicspath{{images/}{images/captures/}}
+\usepackage{float}
+\renewcommand{\topfraction}{.9}\renewcommand{\bottomfraction}{.8}
+\renewcommand{\textfraction}{.06}\renewcommand{\floatpagefraction}{.8}
+\setcounter{totalnumber}{5}\setcounter{topnumber}{3}
+\usepackage{caption}
+\captionsetup{font=small,labelfont={bf,color=mizan},labelsep=endash,margin=0.4cm,skip=6pt}
+\usepackage{tikz}
+\usetikzlibrary{babel,arrows.meta,positioning,shapes.geometric,shapes.misc,fit,calc,backgrounds}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18,
+  /pgf/number format/use comma,
+  /pgf/number format/1000 sep={\,},
+  mizan/.style={
+    width=0.92\textwidth, height=6.4cm,
+    axis line style={gris!60}, tick style={gris!60},
+    tick label style={font=\footnotesize}, label style={font=\small},
+    grid=major, major grid style={gris!18},
+    legend style={font=\footnotesize,draw=none,fill=none,legend cell align=left}}}
+
+\tikzset{
+  >={Latex[length=2mm]},
+  bloc/.style={draw=mizan,fill=mizanclair,rounded corners=2pt,align=center,
+               font=\footnotesize,inner sep=5pt,minimum height=8mm},
+  blocor/.style={bloc,draw=mizanor,fill=mizanor!12},
+  blocgris/.style={bloc,draw=gris!70,fill=grisclair},
+  base/.style={cylinder,shape border rotate=90,aspect=0.22,draw=mizan,fill=mizanclair,
+               align=center,font=\footnotesize,inner sep=4pt,minimum height=12mm},
+  lien/.style={->,draw=encre!80,semithick},
+  note/.style={font=\scriptsize,text=gris,align=center},
+  zone/.style={draw=gris!60,dashed,rounded corners=4pt,inner sep=8pt},
+  classe/.style={draw=mizan,rectangle split,rectangle split parts=2,fill=white,
+                 rectangle split part fill={mizanclair,white},font=\scriptsize,
+                 align=left,inner sep=4pt},
+  etat/.style={draw=mizan,fill=mizanclair,rounded rectangle,font=\footnotesize,inner sep=5pt,align=center},
+  vie/.style={draw=gris!60,dashed},
+  msg/.style={->,draw=encre!80,semithick,font=\scriptsize},
+}
+\usetikzlibrary{shapes.multipart}
+
+% Capture d'écran : \capture[largeur]{fichier}{légende}{étiquette}
+\newcommand{\capture}[4][0.98\textwidth]{%
+  \begin{figure}[htbp]\centering
+    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.5pt}\color{gris!60}\fbox{\includegraphics[width=#1]{#2}}}
+    \caption{#3}\label{#4}
+  \end{figure}}
+
+% --- Code -------------------------------------------------------------------
+\PassOptionsToPackage{obeyspaces,spaces,hyphens}{url}
+\usepackage{url}
+\usepackage{listings}
+\lstset{
+  basicstyle=\ttfamily\fontsize{8.8}{11}\selectfont, columns=fullflexible, keepspaces=true,
+  breaklines=true, breakatwhitespace=true, showstringspaces=false, upquote=true,
+  backgroundcolor=\color{grisclair}, frame=leftline, framerule=2pt, rulecolor=\color{mizan},
+  xleftmargin=10pt, framexleftmargin=6pt, aboveskip=8pt, belowskip=6pt,
+  keywordstyle=\color{mizan}\bfseries, commentstyle=\color{gris}\itshape, stringstyle=\color{mizanor!85!black},
+  captionpos=b, abovecaptionskip=6pt, inputencoding=utf8, extendedchars=true,
+  literate={é}{{\'e}}1 {è}{{\`e}}1 {ê}{{\^e}}1 {à}{{\`a}}1 {ù}{{\`u}}1 {ç}{{\c c}}1 {î}{{\^i}}1
+           {ô}{{\^o}}1 {É}{{\'E}}1 {…}{{\ldots}}1 {’}{{'}}1 {−}{{-}}1 {×}{{$\times$}}1 {·}{{$\cdot$}}1,
+}
+\lstdefinestyle{python}{language=Python,morekeywords={self,yield,with,as,None,True,False}}
+\lstdefinestyle{sql}{language=SQL,morekeywords={WITH,COALESCE,CURRENT_DATE,NULLIF,ROUND,view,security_barrier,role,grant,revoke,schema,usage,set,alter},deletekeywords={date}}
+\lstdefinestyle{yaml}{keywords={services,image,build,ports,environment,volumes,depends_on,restart},keywordstyle=\color{mizan}\bfseries,comment=[l]{\#}}
+\renewcommand{\lstlistingname}{Extrait de code}
+\renewcommand{\lstlistlistingname}{Liste des extraits de code}
+\DeclareUrlCommand\code{\urlstyle{tt}\small}
+\DeclareUrlCommand\fichier{\urlstyle{tt}\small}
+
+% Un extrait de code ne se coupe pas entre deux pages
+\BeforeBeginEnvironment{lstlisting}{\par\medskip\noindent\begin{minipage}{\linewidth}}
+\AfterEndEnvironment{lstlisting}{\end{minipage}\par\medskip}
+
+% --- Encadrés ---------------------------------------------------------------
+\usepackage[most]{tcolorbox}
+\newtcolorbox{retenir}[1][À retenir]{enhanced,breakable,colback=mizanclair,colframe=mizan,
+  boxrule=0pt,leftrule=3pt,arc=1pt,fonttitle=\bfseries\color{mizan},coltitle=mizan,
+  attach title to upper={\par\smallskip},title={#1},left=8pt,right=8pt,top=6pt,bottom=6pt}
+\newtcolorbox{exemple}[1][Exemple]{enhanced,breakable,colback=mizanor!8,colframe=mizanor,
+  boxrule=0pt,leftrule=3pt,arc=1pt,fonttitle=\bfseries,coltitle=mizanor!80!black,
+  attach title to upper={\par\smallskip},title={#1},left=8pt,right=8pt,top=6pt,bottom=6pt}
+
+% --- Bibliographie et liens -------------------------------------------------
+\usepackage[backend=biber,style=numeric,sorting=none,maxbibnames=6,giveninits=true]{biblatex}
+\addbibresource{bibliographie.bib}
+\usepackage[hidelinks,pdfusetitle,bookmarksnumbered,bookmarksdepth=2]{hyperref}
+\hypersetup{pdftitle={Mizan : système intelligent d'aide à l'approvisionnement intégré à Odoo 20},
+  pdfauthor={El Majdi Walid, Marc Thierry NANKOULI},pdflang={fr}}
+
+% --- Raccourcis -------------------------------------------------------------
+\newcommand{\mizan}{\textsc{Mizan}}
+\newcommand{\copilot}{\textsc{Mizan Copilot}}
+\newcommand{\sS}{(\textit{s},\,\textit{S})}
+\newcommand{\sQ}{(\textit{s},\,\textit{Q})}
+\newcommand{\interface}[1]{\textsf{#1}}
+\addto\captionsfrench{\def\tablename{Tableau}}
+\makeatletter
+\renewcommand*{\l@figure}{\@dottedtocline{1}{1.5em}{2.7em}}
+\let\l@table\l@figure
+\makeatother

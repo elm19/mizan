@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <record id="action_copilot_panel" model="ir.actions.client">
-        <field name="name">Copilote</field>
+        <field name="name">Mizan Copilot</field>
         <field name="tag">mizan_copilot.panel</field>
     </record>
 
-    <!-- L'app « Mizan », à laquelle mizan_smart_buyer ajoutera ses menus. -->
-    <menuitem id="menu_mizan_root" name="Mizan" groups="group_mizan_buyer"
+    <!-- L'app « Mizan Copilot », à laquelle mizan_smart_buyer ajoutera ses menus. -->
+    <menuitem id="menu_mizan_root" name="Mizan Copilot" groups="group_mizan_buyer"
               web_icon="mizan_copilot,static/description/icon.png" sequence="136"/>
-    <menuitem id="menu_mizan_copilot" name="Copilote" parent="menu_mizan_root"
+    <menuitem id="menu_mizan_copilot" name="Copilot" parent="menu_mizan_root"
               action="action_copilot_panel" sequence="10"/>
 </odoo>

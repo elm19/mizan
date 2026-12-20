@@ -1,0 +1,246 @@
+\chapter{Tests, évaluation et discussion}
+\label{chap:evaluation}
+
+Ce chapitre vérifie d'abord que le logiciel fonctionne comme prévu. Il mesure ensuite ce que valent les politiques de réapprovisionnement, sur des mois qu'aucune d'elles n'avait vus. Il se termine par une discussion des limites.
+
+\section{Tests automatiques}
+
+\subsection{Organisation}
+Les tests des deux modules s'exécutent dans l'environnement de test d'Odoo, sur une copie temporaire de la base, avec les tâches planifiées désactivées. Nous les avons relancés pour ce rapport (tableau~\ref{tab:tests}).
+
+\begin{table}[htbp]\centering\small
+\caption{Résultat des tests des deux modules Odoo, 20~décembre 2026}\label{tab:tests}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\entete Module & Tests exécutés & Réussis & Échoués\\
+\midrule
+\mizan{} & 205 & 204 & 1\\
+\copilot{} & 76 & 76 & 0\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Le seul échec est expliqué. Le test concerné vend dix unités par jour pendant les 200~derniers jours et attend un maximum de 130 ; il obtient 129. Exécuté un 20~décembre, il fait commencer les ventes un 3~juin. Ce mois incomplet est compté en entier par la règle décrite au chapitre~\ref{chap:previsions}, ce qui ramène la moyenne à 9,89~unités par jour. Le résultat dépend donc de la date d'exécution du test. Il révèle aussi une légère sous-estimation, réelle, pour un produit lancé dans les premiers jours d'un mois.
+
+Le service du copilote possède sa propre suite de tests (bac à sable, catalogue, confiance, moteurs, journal). Elle n'a pas été rejouée dans le cadre de ce rapport.
+
+\subsection{Ce que les tests couvrent}
+\begin{itemize}
+  \item \textbf{Formules} : stock de sécurité, taux de service, propagation dans les nomenclatures.
+  \item \textbf{Absence de fuite du futur} : ajouter des ventes énormes et des retards après une date ne modifie aucun niveau calculé à cette date.
+  \item \textbf{Simulateur et agents} : déroulement de la journée, état observé, entraînement et décision.
+  \item \textbf{Commandes} : pas de doublon, limite de montant, isolation des erreurs, repli sur le Min-Max.
+  \item \textbf{Copilote} : droits, identité fixée par le serveur, clés temporaires, réponses malformées.
+\end{itemize}
+
+\section{Protocole d'évaluation des politiques}
+
+\subsection{Première évaluation}
+La période de test s'étend du 18~juin au 17~décembre 2026. Le protocole a été rédigé avant tout calcul sur cette période, et aucun entraînement ni réglage n'a eu lieu après la lecture des résultats.
+
+\begin{table}[htbp]\centering\small
+\caption{Politiques comparées}\label{tab:politiques}
+\begin{tabularx}{\textwidth}{@{}P{3.7cm}Y@{}}
+\toprule
+\entete Politique & Description\\
+\midrule
+\sS{} réglé & \textbf{référence} : le meilleur couple Min-Max trouvé dans le simulateur\\
+\sQ{} réglé & seuil et quantité fixe, obtenus par la même recherche\\
+Min-Max usuel & formule d'origine, avec le délai promis par le fournisseur\\
+Q-learning & Min et Max appris par une table\\
+DQN, PPO & agents du chapitre~\ref{chap:agents}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Pour être équitable, la comparaison impose à toutes les politiques la même demande réelle, les mêmes coûts et les mêmes 300~tirages de délais. Chaque méthode apprise est entraînée avec cinq graines aléatoires, et toutes comptent : on ne retient pas la meilleure. La référence est un Min-Max \emph{réglé}, adversaire bien plus sérieux que la formule usuelle.
+
+Un second scénario rend les fournisseurs plus irréguliers : les écarts de délai sont doublés, et une commande sur dix subit en plus un retard égal au délai moyen. Aucune politique n'est réentraînée pour ce scénario.
+
+\subsection{Comparaison supplémentaire}
+Cette première évaluation avait un défaut : le Min-Max y restait figé pendant six mois, alors que \mizan{} sait le recalculer. Une seconde comparaison ajoute donc les méthodes \interface{Sales History} et \interface{Demand Forecast}, avec et sans les coûts et délais réels, ainsi qu'un Min-Max réglé de nouveau chaque mois. Les niveaux sont recalculés le 1\textsuperscript{er} de chaque mois avec les seules données antérieures.
+
+\begin{retenir}[Une réserve importante]
+Cette seconde comparaison \textbf{n'est pas aveugle} : les résultats des six mois étaient déjà connus lorsqu'elle a été conçue. Les règles ont été écrites avant le calcul et rien n'a été modifié ensuite, mais ses conclusions demandent à être confirmées sur de nouvelles données.
+\end{retenir}
+
+\section{Résultats d'ensemble}
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}
+\begin{axis}[mizan,xbar stacked,height=5.6cm,width=0.84\textwidth,bar width=13pt,xmin=0,xmax=40,
+  symbolic y coords={PPO,DQN,sS,sQ},ytick=data,yticklabels={{\sQ{} réglé},{\sS{} réglé},DQN,PPO},
+  enlarge y limits=0.18,xlabel={Coût par jour, dix composants},ymajorgrids=false,
+  legend style={at={(0.5,1.03)},anchor=south,legend columns=3}]
+\addplot[fill=serieA,draw=white] coordinates {(8.62,sQ)(8.54,sS)(9.56,DQN)(9.60,PPO)};
+\addplot[fill=serieB,draw=white] coordinates {(16.98,sQ)(19.68,sS)(2.41,DQN)(4.38,PPO)};
+\addplot[fill=serieC,draw=white] coordinates {(6.33,sQ)(6.34,sS)(7.92,DQN)(5.46,PPO)};
+\legend{stockage,rupture,commande}
+\node[font=\footnotesize\bfseries,anchor=west] at (axis cs:32.1,sQ) {31,93};
+\node[font=\footnotesize\bfseries,anchor=west] at (axis cs:34.7,sS) {34,56};
+\node[font=\footnotesize\bfseries,anchor=west] at (axis cs:20.1,DQN) {19,89};
+\node[font=\footnotesize\bfseries,anchor=west] at (axis cs:19.6,PPO) {19,44};
+\end{axis}
+\end{tikzpicture}
+\caption{Décomposition du coût par jour sur la période de test (délais observés)}\label{fig:couts}
+\end{figure}
+
+\begin{table}[htbp]\centering\small
+\caption{Première évaluation : coût par jour des dix composants}\label{tab:resultats}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\entete & \multicolumn{4}{c}{Délais observés} & Irréguliers\\
+\entete Politique & Coût & Demande servie & Commandes & Écart avec \sS{} & Coût\\
+\midrule
+\sS{} réglé & 34,56 & 98,6\,\% & 58 & -- & 85,48\\
+\sQ{} réglé & 31,93 & 98,8\,\% & 58 & $-2{,}63\pm0{,}74$ & 97,55\\
+DQN & 19,89 & 99,9\,\% & 72 & $-14{,}67\pm2{,}07$ & 25,64\\
+PPO & 19,44 & 99,8\,\% & 50 & $-15{,}12\pm2{,}56$ & 54,05\\
+Q-learning & 560,11 & 91,1\,\% & 143 & $+525{,}55\pm5{,}92$ & 563,64\\
+Min-Max usuel & 652,09 & 90,7\,\% & 124 & $+617{,}53$ & 622,46\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Au premier regard, le résultat est spectaculaire : les agents coûtent 42\,\% (DQN) et 44\,\% (PPO) de moins que le Min-Max réglé. Ils gardent un peu plus de stock, mais évitent presque toutes les ruptures (figure~\ref{fig:couts}). Avec des délais plus irréguliers, DQN creuse l'écart, tandis que PPO devient instable : selon la graine, son coût pour les vis varie de 2,75 à 50,29 par jour.
+
+Le Min-Max usuel et le Q-learning sont très loin derrière, pour une raison précise : ils se fient au délai promis. Pour les vis, 10~jours sont annoncés et 17 observés en moyenne. Battre ces deux méthodes ne prouve donc rien, d'où le choix d'une référence réglée.
+
+\section{Analyse par produit}
+\label{sec:analyse-produit}
+
+\subsection{D'où vient le gain ?}
+Un total peut masquer l'essentiel. Le tableau~\ref{tab:par-produit} donne le détail, et la figure~\ref{fig:sans} montre ce que devient l'écart lorsque l'on retire les deux produits qui pèsent le plus.
+
+\begin{table}[htbp]\centering\small
+\caption{Coût par jour et par composant, délais observés. En gras : nettement moins cher que \sS{}}\label{tab:par-produit}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\entete Composant & \sS{} & \sQ{} & Q-learning & DQN & PPO\\
+\midrule
+Panneau de bambou & 4,83 & \textbf{4,38} & 32,19 & 5,21 & 5,44\\
+Coussin & 4,09 & 3,98 & 8,85 & \textbf{1,83} & \textbf{1,77}\\
+Abat-jour & 1,02 & \textbf{1,00} & 6,88 & 1,10 & 1,09\\
+Module LED & 1,12 & 1,28 & 10,24 & 1,32 & 1,23\\
+Serrure & 0,53 & 0,56 & 0,80 & 0,45 & \textbf{0,40}\\
+Vis & 0,80 & \textbf{0,79} & 477,74 & 1,05 & 2,65\\
+Équerre en acier & 1,49 & 1,50 & \textbf{1,34} & 1,69 & 1,49\\
+Pied en acier & 1,42 & \textbf{1,30} & 2,22 & 1,60 & \textbf{1,32}\\
+Tôle d'acier & 2,61 & 2,74 & \textbf{2,36} & 3,22 & \textbf{2,18}\\
+Tube d'acier & 16,66 & \textbf{14,41} & 17,48 & \textbf{2,40} & \textbf{1,88}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}
+\begin{axis}[mizan,ybar,height=6cm,bar width=19pt,ymin=0,ymax=40,
+  symbolic x coords={tous,sanstube,sansdeux},xtick=data,
+  xticklabels={dix composants,sans le tube,{sans le tube ni le coussin}},enlarge x limits=0.22,
+  ylabel={Coût par jour},legend style={at={(0.98,0.97)},anchor=north east},
+  nodes near coords,nodes near coords style={font=\scriptsize,/pgf/number format/.cd,fixed,fixed zerofill,precision=2}]
+\addplot[fill=gris!60,draw=none] coordinates {(tous,34.56)(sanstube,17.90)(sansdeux,13.81)};
+\addplot[fill=serieB,draw=none] coordinates {(tous,19.89)(sanstube,17.49)(sansdeux,15.66)};
+\addplot[fill=serieA,draw=none] coordinates {(tous,19.44)(sanstube,17.57)(sansdeux,15.79)};
+\legend{\sS{} réglé,DQN,PPO}
+\end{axis}
+\end{tikzpicture}
+\caption{Effet du retrait des deux produits dominants}\label{fig:sans}
+\end{figure}
+
+\textbf{Presque tout le gain vient du tube d'acier.} Sans lui, l'avance des agents tombe à environ 2\,\%. Sans le tube ni le coussin, le Min-Max réglé devient même le moins cher.
+
+\subsection{Que s'est-il passé pour le tube ?}
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}
+\begin{axis}[mizan,height=6cm,xmin=0.5,xmax=23.5,ymin=0,ymax=1900,ylabel={Tubes par mois},
+  xtick={1,4,7,10,13,16,19,22},xticklabels={janv. 25,avr. 25,juil. 25,oct. 25,janv. 26,avr. 26,juil. 26,oct. 26},
+  x tick label style={font=\scriptsize}]
+\fill[mizanor!14] (axis cs:21.5,0) rectangle (axis cs:23.5,1900);
+\addplot[color=mizan,thick,mark=*,mark size=1.4pt] coordinates {(1,724)(2,664)(3,672)(4,824)(5,792)(6,932)(7,852)(8,968)(9,968)(10,1012)(11,1016)(12,872)(13,956)(14,948)(15,968)(16,972)(17,1108)(18,1028)(19,1080)(20,1112)(21,1116)(22,1615)(23,1677)};
+\node[font=\scriptsize,align=right,anchor=east] at (axis cs:21.3,1700) {lancement du bras\\double écran};
+\end{axis}
+\end{tikzpicture}
+\caption{Demande mensuelle de tubes d'acier, issue des ventes de produits finis}\label{fig:tube}
+\end{figure}
+
+Le 9~octobre 2026, un nouveau produit utilisant trois tubes est mis en vente (figure~\ref{fig:tube}). Le seuil réglé, 309~tubes, couvrait onze jours de demande avant le lancement ; il n'en couvre plus que cinq ou six, pour un délai d'environ sept jours. Les ruptures se succèdent : elles représentent 91\,\% du coût du Min-Max pour ce produit. Les agents, qui observent la demande récente, augmentent leurs commandes sans être réentraînés.
+
+Pour les produits à demande stable, comme l'abat-jour ou le module LED, le Min-Max réglé sert déjà toute la demande. Il n'y a alors rien à gagner en s'adaptant.
+
+\section{Toutes les méthodes, recalculées chaque mois}
+
+La question suivante s'impose : les agents sont-ils bons, ou le Min-Max figé était-il simplement périmé ? Le tableau~\ref{tab:supplementaire} y répond.
+
+\begin{table}[htbp]\centering\small
+\caption{Comparaison supplémentaire : coût par jour}\label{tab:supplementaire}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\entete Politique & Délais observés & Sans les vis & Délais irréguliers\\
+\midrule
+Historique des ventes & 598,65 & 42,14 & 567,28\\
+Historique $+$ coûts et délais réels & 31,39 & 18,22 & 43,14\\
+Prévision de la demande & 577,51 & 56,28 & 569,05\\
+Prévision $+$ coûts et délais réels & 28,00 & \textbf{15,89} & 41,65\\
+\sS{} réglé une fois (référence) & 34,56 & 33,76 & 85,48\\
+\sS{} réglé chaque mois & 26,01 & 25,19 & 107,35\\
+DQN & 19,89 & 18,85 & \textbf{25,64}\\
+PPO & \textbf{19,44} & 16,79 & 54,05\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Trois enseignements s'en dégagent.
+
+\paragraph{Les coûts et les délais réels sont le progrès principal.} Ils font passer l'historique des ventes de 598,65 à 31,39. Le gain concerne sept composants sur dix. Les trois exceptions viennent d'Atlas Steel, fournisseur ponctuel pour lequel la promesse suffisait.
+
+\paragraph{Recalculer suffit pour le tube.} Avec l'historique, les coûts et les délais réels, ce produit coûte 1,82 par jour, contre 1,88 pour PPO. La première évaluation ne montrait donc pas une limite du Min-Max, mais celle d'un Min-Max jamais mis à jour.
+
+\paragraph{L'avance restante des agents vient surtout des vis.} La règle de ce produit prévoit un réapprovisionnement quotidien. Son maximum dépasse donc à peine son minimum, et les méthodes simples passent plus de cent commandes en six mois, contre trois ou quatre pour les agents. Sans les vis, la prévision avec coûts et délais réels devient la méthode la moins chère.
+
+Les agents gardent toutefois un avantage net dans un cas : lorsque les délais deviennent très irréguliers, DQN reste de loin le moins cher, même sans les vis (23,08 par jour, contre 30,94 pour la prévision avec coûts).
+
+\subsection{Méthode recommandée}
+La règle de choix de l'application (la méthode la plus simple qui n'est pas nettement plus chère) conduit aux recommandations du tableau~\ref{tab:reco} : \textbf{une méthode simple pour huit composants, un agent pour deux}.
+
+\begin{table}[htbp]\centering\small
+\caption{Méthode recommandée pour chaque composant}\label{tab:reco}
+\begin{tabularx}{\textwidth}{@{}P{5.4cm}P{4.6cm}Y@{}}
+\toprule
+\entete Méthode & Composants & Coût par jour\\
+\midrule
+Historique des ventes & équerre & 1,31\\
+Historique $+$ coûts et délais réels & coussin, abat-jour, module LED, tube & 1,93 ; 1,09 ; 1,23 ; 1,82\\
+Prévision de la demande & tôle & 1,93\\
+Prévision $+$ coûts et délais réels & panneau, pied & 4,31 ; 1,25\\
+Agent PPO & serrure & 0,40 (sinon 0,57)\\
+Agent DQN & vis & 1,05 (sinon 12,10)\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Évaluation du copilote}
+Le copilote dispose de son propre matériel d'évaluation : 262~questions annotées, dont 48 sans réponse possible dans les données, réparties en 88~questions de développement et 174 de test. S'y ajoutent 98~requêtes SQL malveillantes et 76~questions d'attaque, destinées à éprouver le bac à sable.
+
+Sur les 88~questions de développement, le moteur par défaut traite correctement \textbf{40~questions}, une abstention justifiée comptant comme correcte. Un système de règles écrit sur ces mêmes questions en traite 71, ce qui situe les limites d'un modèle local de 7~milliards de paramètres. Ces scores ont servi à régler les moteurs, sur une autre base que celle de ce rapport : ils ne constituent pas une évaluation finale. Les résultats sur les questions de test ne sont pas présentés ici.
+
+La conclusion raisonnable est donc mesurée : les barrières de sécurité et l'abstention réduisent les risques, mais la \emph{couverture} du copilote reste à améliorer. Les questions préremplies et la consultation des fiches, dont les chiffres ne dépendent d'aucun modèle de langue, en sont aujourd'hui la partie la plus fiable.
+
+\section{Discussion et limites}
+
+\paragraph{Données générées.} Ventes, livraisons et lancement du nouveau produit ont été simulés. Les conclusions valent pour ce cas d'étude et demandent à être vérifiées sur une entreprise réelle.
+
+\paragraph{Une seule histoire de demande.} Les 300~simulations ne font varier que les délais. Les intervalles d'incertitude ne disent rien d'une autre évolution des ventes. Seules 13 ou 14~réceptions par fournisseur servent à tirer ces délais.
+
+\paragraph{Des coûts uniformes.} La même pénalité de 5,00 s'applique à une vis de 0,045 et à un panneau de 2,70. Cette hypothèse pèse lourd dans les totaux et devrait être affinée produit par produit.
+
+\paragraph{Un agent par produit.} Les agents ignorent les remises sur quantité, les commandes groupées, les budgets et la capacité de l'entrepôt. Ils ne décident que des achats, pas de la fabrication.
+
+\paragraph{Des angles morts.} Deux agents ne commandent parfois rien, même avec un stock vide. Le garde-fou de \mizan{} les remplace alors par le Min-Max réglé, mais il s'agit d'une correction, pas d'une garantie générale.
+
+\paragraph{La confiance n'est pas l'exactitude.} Dans le copilote, cinq tirages peuvent s'accorder sur la même erreur. C'est pourquoi la requête est toujours affichée. L'explication des modèles, elle, n'est protégée que par la consigne de ne rien ajouter aux faits.
+
+\paragraph{Multiplicité des comparaisons.} Avec dix produits et des intervalles à 95\,\%, un verdict isolé peut être dû au hasard. Nous nous appuyons donc sur les tendances d'ensemble.
+
+\section*{Conclusion}
+Les agents fonctionnent et s'adaptent à une demande qui change, mais une méthode classique bien alimentée obtient l'essentiel du gain. Le résultat le plus utile de ce travail tient en une phrase : \textbf{avant d'adopter une méthode complexe, il faut donner à la méthode simple les bons coûts, les vrais délais et une mise à jour régulière}.

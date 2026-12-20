@@ -1,0 +1,288 @@
+\chapter{Mizan : prévision et planification}
+\label{chap:previsions}
+
+Ce chapitre présente la première moitié du module \mizan{} : comment il reconstitue la demande d'un produit, l'anticipe et en déduit un minimum et un maximum. La seconde moitié, consacrée aux agents et aux commandes, fait l'objet du chapitre~\ref{chap:agents}.
+
+\section{Rôle du module}
+
+\mizan{} remplit la règle de réapprovisionnement d'Odoo à la place de l'utilisateur. Pour chaque produit, celui-ci choisit l'une des quatre méthodes du tableau~\ref{tab:methodes}, de la plus simple à la plus élaborée.
+
+\begin{table}[htbp]\centering\small
+\caption{Les quatre méthodes proposées pour chaque produit}\label{tab:methodes}
+\begin{tabularx}{\textwidth}{@{}P{3.4cm}YP{4cm}@{}}
+\toprule
+\entete Méthode & Principe & Résultat\\
+\midrule
+\interface{Manual} & l'utilisateur saisit les quantités, comme dans Odoo & Min et Max fixes\\
+\interface{Sales History} & la demande future est la moyenne des ventes passées & Min et Max recalculés\\
+\interface{Demand Forecast} & un modèle entraîné anticipe tendance et saisons & Min et Max recalculés\\
+\interface{Reinforcement Learning} & un agent observe la situation du jour & une quantité par jour\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Le choix est porté par un champ (\code{planning_mode}) ajouté au modèle \code{stock.warehouse.orderpoint}. \mizan{} ne crée donc pas un circuit parallèle : il enrichit la règle que le planificateur d'Odoo sait déjà exécuter.
+
+\section{Modèle de données}
+
+La figure~\ref{fig:classes} présente les principales classes. Le nom de chaque relation se lit de la classe source vers la classe cible.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}
+  \node[classe] (mod) at (0,0) {\textbf{demand.forecast.model}\nodepart{two}algorithm\\training\_months\\retrain\_frequency};
+  \node[classe] (fc) at (5.6,0) {\textbf{demand.forecast}\nodepart{two}product\_id, warehouse\_id\\grain (jour, semaine, mois)\\parameters\\accuracy, gain, bias, state};
+  \node[classe] (line) at (11.4,1.1) {\textbf{demand.forecast.line}\nodepart{two}date, period\_type\\actual\_qty, forecast\_qty};
+  \node[classe] (tr) at (11.4,-1.1) {\textbf{demand.forecast.training}\nodepart{two}date, origin, duration\\accuracy};
+  \node[classe] (op) at (5.6,-4.1) {\textbf{stock.warehouse.orderpoint}\nodepart{two}planning\_mode\\planning\_use\_costs\\product\_min\_qty\\product\_max\_qty\\planning\_explanation};
+  \node[classe] (comp) at (0,-4.1) {\textbf{stock.orderpoint.component}\nodepart{two}product\_id\\required\_qty, missing\_qty};
+  \node[classe] (ag) at (11.4,-4.1) {\textbf{replenishment.agent}\nodepart{two}algorithm (DQN, PPO)\\model\_file, verdict};
+  \node[classe] (dec) at (11.4,-6.8) {\textbf{replenishment.decision}\nodepart{two}date, quantity, state\\situation, purchase\_line\_id};
+  \draw[lien] (fc) -- node[note,above]{utilise} (mod);
+  \draw[lien] (line.west) -- node[note,above,pos=.4]{$n\!-\!1$} (fc.east|-line.west);
+  \draw[lien] (tr.west) -- node[note,above,pos=.4]{$n\!-\!1$} (fc.east|-tr.west);
+  \draw[lien] (op) -- node[note,right]{s'appuie sur} (fc);
+  \draw[lien] (comp) -- node[note,above]{$n\!-\!1$} (op);
+  \draw[lien] (op) -- node[note,above]{confie à} (ag);
+  \draw[lien] (dec) -- node[note,right]{prise par} (ag);
+  \draw[lien] (dec.west) -| node[note,above,pos=.25]{appliquée à} (op.south);
+\end{tikzpicture}
+\caption{Diagramme de classes simplifié du module \mizan{}}\label{fig:classes}
+\end{figure}
+
+Le modèle \code{demand.forecast.model} décrit une \emph{recette} (un algorithme et ses réglages). Le modèle \code{demand.forecast} représente cette recette entraînée pour un produit, un entrepôt et une période donnés. Un même produit peut donc disposer de plusieurs prévisions concurrentes, ce qui permet de les comparer.
+
+\section{Construction de la demande}
+
+\subsection{Des ventes confirmées à une série régulière}
+La demande est lue dans les lignes de vente confirmées, puis regroupée par jour, semaine ou mois. Quelques règles évitent des erreurs fréquentes :
+\begin{itemize}
+  \item la période en cours, incomplète, est écartée ;
+  \item les périodes sans vente sont conservées avec la valeur zéro, car elles portent une information ;
+  \item la série commence à la première vente, et le premier mois est ignoré si le produit a été lancé dans sa seconde moitié ;
+  \item les dates sont converties dans le fuseau horaire de la société.
+\end{itemize}
+
+\subsection{Propagation dans les nomenclatures}
+Un composant n'est presque jamais vendu seul. La méthode de l'extrait~\ref{lst:bom} parcourt les nomenclatures en remontant, du composant vers les produits qui le contiennent, et calcule combien d'unités du composant sont consommées par unité vendue. Le paramètre \code{path} mémorise le chemin déjà parcouru et évite une boucle infinie si des nomenclatures se référencent mutuellement.
+
+\begin{lstlisting}[style=python,caption={Produits qui consomment un composant (\texttt{product\_product.py})},label=lst:bom]
+def visit(product, factor, path):
+    sources[product] += factor
+    lines = self.env['mrp.bom.line'].sudo().search([
+        ('product_id', '=', product.id), ('bom_id.active', '=', True),
+        ('bom_id.company_id', 'in', [False, company.id])])
+    for line in lines:
+        bom = line.bom_id
+        parents = bom.product_id or bom.product_tmpl_id.product_variant_ids
+        used_boms = bom._bom_find(parents, company_id=company.id)
+        for parent in parents - path:
+            if used_boms[parent] != bom or line._skip_bom_line(parent):
+                continue
+            consumed = line.uom_id._compute_quantity(line.product_qty, product.uom_id, round=False)
+            produced = bom.uom_id._compute_quantity(bom.product_qty, parent.uom_id, round=False)
+            if produced:
+                visit(parent, factor * consumed / produced, path | parent)
+\end{lstlisting}
+
+\begin{exemple}[Exemple : le tube d'acier]
+La méthode trouve la chaise ergonomique avec un facteur 4 (à travers le châssis) et le bras double écran avec un facteur 3. En novembre~2026, les ventes de ces deux produits donnent une demande de 1\,677~tubes, alors qu'aucun tube n'a été vendu directement.
+\end{exemple}
+
+\section{Les six algorithmes de prévision}
+
+Le tableau~\ref{tab:algos} résume les six algorithmes disponibles. Les trois premiers sont statistiques, les trois suivants s'appuient sur l'apprentissage par renforcement.
+
+\begin{table}[htbp]\centering\small
+\caption{Les six algorithmes et leurs réglages dans le code}\label{tab:algos}
+\begin{tabularx}{\textwidth}{@{}P{3.2cm}YP{4.1cm}@{}}
+\toprule
+\entete Algorithme & Fonctionnement & Adapté à\\
+\midrule
+Régression linéaire & tendance, cycle annuel (si l'historique dépasse 540 jours) et jours de la semaine ; moindres carrés & une croissance et des saisons régulières\\
+Lissage exponentiel & Holt-Winters additif, tendance amortie (0,9), coefficients choisis sur une grille & une demande dont le niveau évolue\\
+Demande intermittente & TSB : probabilité de vente $\times$ taille moyenne & des ventes rares et irrégulières\\
+Bandit & choisit entre cinq stratégies simples selon leurs résultats & une demande qui change de régime\\
+Gradient de politique & REINFORCE : apprend une quantité à partir du passé récent & des séries assez longues\\
+Q-learning & simule un stock et choisit directement Min et Max & des produits vendus tels quels\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Un mécanisme d'extension par convention de nom}
+Ajouter un algorithme ne demande pas de modifier le code existant. Le modèle de prévision appelle une méthode dont le nom est formé à partir de celui de l'algorithme :
+
+\begin{lstlisting}[style=python,caption={Aiguillage vers l'algorithme choisi (\texttt{demand\_forecast\_model.py})},label=lst:hook]
+def _get_hook(self, name):
+    self.ensure_one()
+    return getattr(self, f'_{self.algorithm}_{name}', None)
+
+def _fit(self, forecast, series):
+    hook = self._get_hook('fit')
+    if not hook:
+        raise UserError(_("The algorithm of "%s" is not installed.", self.name))
+    return hook(forecast, series)
+\end{lstlisting}
+
+Chaque algorithme fournit ainsi une méthode d'entraînement et une de prédiction, et au besoin une méthode d'explication. Ses paramètres appris sont enregistrés en JSON, donc lisibles et transportables.
+
+\subsection{Des prévisions qui s'expliquent}
+La régression linéaire décompose chaque prévision en termes compréhensibles. Pour la chaise ergonomique, la prévision de janvier~2027 s'écrit :
+\[
+\underbrace{4{,}05}_{\text{niveau habituel}}+\underbrace{5{,}93}_{\text{tendance}}-\underbrace{0{,}06}_{\text{saison}}\;\approx\;9{,}91\ \text{unités par jour},\qquad 9{,}91\times 31\ \text{jours}\approx 307 .
+\]
+Cette phrase est affichée telle quelle à l'écran, à côté de la prévision. Une fourchette probable l'accompagne (ici de 292 à 322), calculée à partir des erreurs passées du modèle : $\pm 1{,}28$ écart-type, soit environ 80\,\% des cas si les erreurs suivent une loi normale.
+
+\section{Entraînement et validation}
+
+\subsection{Déroulement}
+L'entraînement mesure d'abord le modèle sur des ventes qu'il n'a pas vues, puis le réentraîne sur toutes les données (figure~\ref{fig:seq-train}). Les 20\,\% de périodes les plus récentes servent à la validation. Si l'historique est trop court (moins de 28~jours, 8~semaines ou 6~mois pour la plupart des algorithmes), \mizan{} se replie sur la moyenne et l'indique.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[x=1cm,y=0.78cm]
+  \foreach \x/\n/\t in {0/u/Utilisateur,3.6/f/demand.forecast,7.8/p/product.product,11.8/m/forecast.model}{
+    \node[bloc] (\n) at (\x,0) {\t}; \draw[vie] (\n.south) -- (\x,-8.6);}
+  \draw[msg] (0,-1.2) -- node[above,font=\scriptsize]{Train} (3.6,-1.2);
+  \draw[msg] (3.6,-2) -- node[above,font=\scriptsize]{séries de ventes} (7.8,-2);
+  \draw[msg,dashed] (7.8,-2.7) -- node[above,font=\scriptsize]{(date, quantité)} (3.6,-2.7);
+  \draw[msg] (3.6,-3.5) -- node[above,font=\scriptsize,pos=.3]{entraîner sur 80 \% des périodes} (11.8,-3.5);
+  \draw[msg] (3.6,-4.3) -- node[above,font=\scriptsize,pos=.3]{prédire les 20 \% restants} (11.8,-4.3);
+  \draw[msg] (3.6,-5.1) -- ++(0.7,0) -- ++(0,-0.5) node[right,font=\scriptsize,pos=.5]{précision, biais, gain, état} -- ++(-0.65,0);
+  \draw[msg] (3.6,-6.4) -- node[above,font=\scriptsize,pos=.3]{entraîner sur 100 \% des périodes} (11.8,-6.4);
+  \draw[msg,dashed] (11.8,-7.1) -- node[above,font=\scriptsize,pos=.7]{paramètres} (3.6,-7.1);
+  \draw[msg,dashed] (3.6,-8) -- node[above,font=\scriptsize]{résultat, Min, Max} (0,-8);
+\end{tikzpicture}
+\caption{Séquence d'entraînement d'un modèle de prévision}\label{fig:seq-train}
+\end{figure}
+
+\subsection{Trois mesures, un verdict}
+\begin{itemize}
+  \item La \textbf{précision} vaut 1 moins le rapport entre l'erreur totale et les ventes totales. En grain journalier, les erreurs sont regroupées par semaine, car une vente décalée d'un jour n'a pas d'effet sur le stock.
+  \item Le \textbf{gain} compare l'erreur à celle de la simple moyenne. Un gain négatif signale un modèle inutile.
+  \item Le \textbf{biais} indique si le modèle se trompe toujours dans le même sens, ce qui entraîne des surstocks ou des ruptures répétées.
+\end{itemize}
+Un modèle est déclaré \emph{faible} si son gain est inférieur à $-10\,\%$ ou si son biais dépasse $30\,\%$ en valeur absolue.
+
+\begin{table}[htbp]\centering\small
+\caption{Résultats de validation pour des produits aux profils variés}\label{tab:precision}
+\begin{tabular}{@{}lllrrrl@{}}
+\toprule
+\entete Produit & Période & Algorithme & Précision & Gain & Biais & Verdict\\
+\midrule
+Chaise ergonomique & mois & Régression & 96,2\,\% & 87,6\,\% & 1,4\,\% & bon\\
+Armoire à dossiers & mois & Régression & 93,3\,\% & 94,7\,\% & $-2{,}1$\,\% & bon\\
+Table de jardin & mois & Régression & 92,2\,\% & 81,6\,\% & $-7{,}3$\,\% & bon\\
+Croissant & jour & Régression & 94,5\,\% & 3,6\,\% & 1,3\,\% & bon\\
+Jus d'orange & jour & Régression & 88,8\,\% & 60,1\,\% & 8,6\,\% & bon\\
+Bureau de direction & mois & Régression & 14,7\,\% & $-63{,}4$\,\% & $-75{,}5$\,\% & faible\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Le tableau~\ref{tab:precision} montre pourquoi la précision seule ne suffit pas. Le croissant est prévu avec 94,5\,\% de précision, mais sa demande est si stable que la moyenne fait presque aussi bien : le gain n'est que de 3,6\,\%. À l'inverse, \mizan{} signale lui-même l'échec sur le bureau de direction, dont les ventes sont rares.
+
+\subsection{Comparer les algorithmes sur un même produit}
+Le chemin de câbles se vend rarement et par à-coups. C'est donc un bon test pour départager les six algorithmes.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}
+\begin{axis}[mizan,ybar,bar width=11pt,height=6.2cm,ymin=-1.05,ymax=0.75,
+  symbolic x coords={pg,tsb,reg,ql,es,ban},xtick=data,xticklabels={REINFORCE,TSB,Régression,Q-learning,Lissage,Bandit},
+  x tick label style={font=\footnotesize},
+  enlarge x limits=0.1,ylabel={proportion},legend pos=south west,extra y ticks={0},extra y tick style={grid=major,major grid style={encre!70}}]
+\addplot[fill=serieA,draw=none] coordinates {(pg,0.570)(tsb,0.507)(reg,0.372)(ql,0.372)(es,0.255)(ban,0.048)};
+\addplot[fill=serieB,draw=none] coordinates {(pg,0.072)(tsb,-0.065)(reg,-0.356)(ql,-0.356)(es,-0.520)(ban,-0.940)};
+\legend{précision,gain face à la moyenne}
+\end{axis}
+\end{tikzpicture}
+\caption{Les six algorithmes sur le chemin de câbles, prévision journalière}\label{fig:six-algos}
+\end{figure}
+
+Seuls le gradient de politique et TSB sont jugés bons (figure~\ref{fig:six-algos}). La régression, excellente sur la chaise, échoue ici. Ce résultat justifie de proposer plusieurs algorithmes et de laisser l'application choisir, produit par produit, sur des ventes cachées. Le bouton \interface{Compare Models} effectue cette comparaison.
+
+\section{De la prévision aux niveaux de stock}
+\label{sec:minmax}
+
+\subsection{Calcul}
+Le minimum couvre la demande prévue jusqu'à la réception d'une commande passée le lendemain, plus le stock de sécurité. Le maximum y ajoute la demande jusqu'au réapprovisionnement suivant :
+\begin{equation}
+  \text{Min}=\left\lceil D_L + SS\right\rceil,\qquad
+  \text{Max}=\left\lceil \text{Min} + D_C\right\rceil
+\end{equation}
+où $D_L$ est la demande prévue pendant le délai et $D_C$ la demande prévue pendant un cycle de réapprovisionnement. Comme $D_L$ et $D_C$ viennent de la prévision, les niveaux montent avant la haute saison et descendent ensuite.
+
+\subsection{Coûts et délais réels}
+L'option \interface{Use Costs and Real Delays} change deux choses. Le taux de service est calculé par l'équation~(\ref{eq:service}) au lieu d'être saisi, et le délai est mesuré sur les réceptions passées au lieu de reprendre la promesse du fournisseur. Cinq réceptions au moins sont nécessaires ; sinon, la promesse est conservée.
+
+\begin{lstlisting}[style=python,caption={Formules du stock de sécurité (\texttt{stock\_levels.py}, abrégé)},label=lst:ss]
+def get_service_level(stockout_cost, holding_cost, daily_demand, quantity):
+    missing, kept = stockout_cost * daily_demand, holding_cost * quantity
+    if not missing + kept:
+        return None, None
+    wanted = missing / (missing + kept)
+    low, high = SERVICE_LIMITS            # 50 % et 99,9 %
+    return min(max(wanted, low), high), wanted
+
+def get_safety_stock(service_level, days, demand_deviation, daily_demand=0.0, delay_deviation=0.0):
+    return NormalDist().inv_cdf(service_level) * math.sqrt(
+        days * demand_deviation ** 2 + (daily_demand * delay_deviation) ** 2)
+\end{lstlisting}
+
+\subsection{Exemple complet : le panneau de bambou}
+Le fournisseur annonce 14~jours. Les 52~réceptions enregistrées donnent une moyenne de 15,1~jours et un écart-type de 7,3~jours. Le tableau~\ref{tab:bambou} compare les deux calculs.
+
+\begin{table}[htbp]\centering\small
+\caption{Niveaux du panneau de bambou, sans et avec les coûts et délais réels}\label{tab:bambou}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+\entete Grandeur & Formule d'origine & Coûts et délais réels\\
+\midrule
+Jours à couvrir & 15 & 17\\
+Taux de service & 95\,\% (saisi) & 99,12\,\% (calculé)\\
+Stock de sécurité & 151 & 354\\
+\quad dont dû à la demande seule & 151 & 233\\
+Minimum & 387 & 615\\
+Maximum & 788 & 1\,023\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{exemple}[Lecture du résultat]
+Conserver un panneau coûte environ 0,0015 par jour, en manquer un coûte 5,00. Avec 407~unités commandées par cycle, le taux de service rentable atteint 99,12\,\%. L'irrégularité des livraisons explique à elle seule 121 des 354~unités de sécurité. L'application affiche ce raisonnement dans l'onglet \interface{Explanation} de la règle.
+\end{exemple}
+
+\subsection{Produits périssables}
+Pour un produit qui se conserve mais expire, le maximum est limité à ce qui peut se vendre avant la date limite. Pour un produit très frais, comme le croissant, un minimum et un maximum n'ont pas de sens : \mizan{} calcule chaque jour la quantité attendue pour la journée à couvrir, avec une marge, en déduisant ce qui est déjà commandé.
+
+\section{Interface et automatisation}
+
+\subsection{Écrans principaux}
+L'écran \interface{Forecast} (figure~\ref{fig:cap-previsions}) montre les ventes, la prévision et la moyenne. La zone \interface{Tested} correspond aux mois cachés au modèle : la proximité entre la courbe et les barres s'y juge d'un coup d'œil.
+
+\capture[0.86\textwidth]{previsions}{Écran \interface{Forecast} : ventes, période testée et prévision de la chaise ergonomique}{fig:cap-previsions}
+
+L'écran \interface{Products} (figure~\ref{fig:cap-produits}) est le point de départ quotidien. Il rassemble, pour les vingt-trois produits, la méthode choisie, son état, le stock et la quantité à commander.
+
+\capture[0.86\textwidth]{produits}{Écran \interface{Products} : une méthode par produit}{fig:cap-produits}
+
+La fiche d'une règle (figure~\ref{fig:cap-fiche}) présente à gauche les réglages et à droite les quantités calculées. On y retrouve les valeurs du tableau~\ref{tab:bambou}.
+
+\capture[0.72\textwidth]{fiche-produit}{Règle du panneau de bambou : réglages et quantités calculées}{fig:cap-fiche}
+
+\subsection{Tâches planifiées}
+Trois tâches d'Odoo maintiennent le système à jour sans intervention (tableau~\ref{tab:crons}).
+
+\begin{table}[htbp]\centering\small
+\caption{Tâches planifiées du module \mizan{}}\label{tab:crons}
+\begin{tabularx}{\textwidth}{@{}P{3cm}Y@{}}
+\toprule
+\entete Fréquence & Action\\
+\midrule
+Toutes les heures & réentraîner les modèles dont l'échéance est atteinte (chaque mois par défaut) et recalculer les niveaux dus\\
+Tous les jours, et sur demande & lancer et surveiller les entraînements d'agents en file d'attente\\
+Tous les jours à 3~h & faire décider les agents et passer les commandes\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section*{Conclusion}
+\mizan{} transforme un historique de ventes en un minimum et un maximum justifiés, qui suivent la demande et tiennent compte des retards réels. Ces niveaux restent néanmoins une règle fixe entre deux calculs. Le chapitre suivant présente des agents qui réexaminent la situation chaque jour.

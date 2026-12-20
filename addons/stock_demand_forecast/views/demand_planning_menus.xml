@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <!-- What will sell -> what to order -> what it costs. The rest is configuration. -->
-    <menuitem id="menu_demand_planning_root" name="Mizan Buyer" sequence="141"
+    <menuitem id="menu_demand_planning_root" name="Mizan" sequence="141"
         groups="stock.group_stock_manager" web_icon="stock_demand_forecast,static/description/icon.png"/>
 
     <menuitem id="menu_demand_dashboard" name="Forecast" action="action_demand_dashboard" parent="menu_demand_planning_root" sequence="10"/>

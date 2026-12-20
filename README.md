@@ -1,4 +1,4 @@
-# Mizan Buyer for Odoo 20
+# Mizan for Odoo 20
 
 One question: **how much should I order, and what will it cost me?** The application always answers it in the same order:
 

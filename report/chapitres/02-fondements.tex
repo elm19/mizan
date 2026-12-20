@@ -1,0 +1,137 @@
+\chapter{Fondements théoriques}
+\label{chap:fondements}
+
+Ce chapitre se limite aux notions que le code utilise effectivement : la gestion des stocks, la prévision, l'apprentissage par renforcement et la traduction de questions en SQL.
+
+\section{Gestion des stocks}
+
+\subsection{Politiques de réapprovisionnement}
+Une politique de réapprovisionnement indique, pour chaque état du stock, s'il faut commander et combien. On raisonne sur la \emph{position de stock}, c'est-à-dire le stock en main augmenté des commandes en cours. Deux politiques classiques servent de référence dans ce projet~\cite{silver2016} :
+\begin{itemize}
+  \item \sQ{} : dès que la position atteint le seuil $s$, commander une quantité fixe $Q$ ;
+  \item \sS{} : dès que la position atteint $s$, commander de quoi remonter à $S$. C'est la politique Min-Max d'Odoo. Scarf~\cite{scarf1960} a montré qu'elle est optimale sous des hypothèses usuelles, notamment un coût fixe de commande et des demandes non satisfaites mises en attente.
+\end{itemize}
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}
+\begin{axis}[mizan,height=6cm,xmin=0,xmax=60,ymin=0,ymax=125,xlabel={Jours},ylabel={Unités en stock},
+  legend pos=outer north east,legend style={font=\scriptsize}, width=0.78\textwidth]
+\addplot[color=mizan,thick] coordinates {(0,100)(14,44)(14,44)(21,16)(21,82)(33,40)(33,40)(40,12)(40,76)(50,42)(57,14)(57,76)(60,64)};
+\addlegendentry{stock}
+\addplot[color=serieB,dashed,thick] coordinates {(0,42)(60,42)}; \addlegendentry{seuil $s$ (Min)}
+\addplot[color=mizanor,densely dashdotted,thick] coordinates {(0,108)(60,108)}; \addlegendentry{niveau $S$ (Max)}
+\addplot[color=gris,dotted,thick] coordinates {(0,14)(60,14)}; \addlegendentry{stock de sécurité}
+\draw[<->,encre] (axis cs:14,50) -- node[above,font=\scriptsize]{délai $L$} (axis cs:21,50);
+\end{axis}
+\end{tikzpicture}
+\caption{Évolution du stock sous une politique \sS{} (illustration)}\label{fig:ss}
+\end{figure}
+
+\subsection{Quantité économique de commande}
+La quantité économique de commande, ou formule de Harris~\cite{harris1913}, équilibre le coût de stockage et le coût de commande lorsque la demande est régulière :
+\begin{equation}
+  Q^{*} = \sqrt{\frac{2\,K\,D}{h}}
+  \label{eq:eoq}
+\end{equation}
+où $K$ est le coût d'une commande, $D$ la demande par jour et $h$ le coût de stockage d'une unité par jour. Dans \mizan{}, cette quantité sert d'unité : les agents choisissent parmi des multiples de $Q^{*}$.
+
+\subsection{Seuil, stock de sécurité et taux de service}
+Le seuil $s$ doit couvrir la demande attendue pendant le délai, plus un stock de sécurité $SS$ contre les aléas. Si la demande journalière a pour écart-type $\sigma_D$ et le délai pour moyenne $L$ et pour écart-type $\sigma_L$, et si ces aléas sont indépendants, alors :
+\begin{equation}
+  SS = z\,\sqrt{L\,\sigma_D^{2} + D^{2}\,\sigma_L^{2}}
+  \label{eq:ss}
+\end{equation}
+Le coefficient $z$ est le quantile de la loi normale associé au \emph{taux de service}, c'est-à-dire à la probabilité de ne pas manquer de stock pendant un cycle. Quand le délai est supposé fixe, le second terme disparaît et l'on retrouve la formule courante $SS = z\,\sigma_D\sqrt{L}$.
+
+Plutôt que de fixer le taux de service arbitrairement, on peut le déduire des coûts. Augmenter $s$ d'une unité coûte du stockage à chaque cycle et évite parfois une rupture. L'équilibre donne :
+\begin{equation}
+  \alpha = \frac{p\,D}{p\,D + h\,Q}
+  \label{eq:service}
+\end{equation}
+où $p$ est le coût d'une unité manquante. Plus une rupture est chère par rapport au stockage, plus $\alpha$ s'approche de~1.
+
+\section{Prévision de la demande}
+
+\subsection{Modèles statistiques}
+\paragraph{Régression linéaire.} La demande journalière est décrite par une somme de composantes : une constante, une tendance, un cycle annuel représenté par un sinus et un cosinus, et un effet propre à chaque jour de la semaine. Les coefficients sont estimés par moindres carrés ordinaires. Le modèle est facile à interpréter, puisque chaque prévision se décompose en une somme de raisons.
+
+\paragraph{Lissage exponentiel.} La méthode de Holt-Winters~\cite{winters1960,hyndman2021} met à jour, à chaque période, un niveau, une tendance et une saisonnalité. Les observations récentes pèsent davantage. La tendance \emph{amortie} s'atténue avec l'horizon, ce qui évite des prévisions lointaines déraisonnables.
+
+\paragraph{Demande intermittente.} Certains produits ne se vendent que de temps en temps. Croston~\cite{croston1972} propose d'estimer séparément la taille des ventes et leur fréquence. La variante de Teunter, Syntetos et Babai (TSB)~\cite{teunter2011} met à jour la probabilité de vente à chaque période, même sans vente, et réagit donc mieux lorsqu'un produit cesse de se vendre.
+
+\subsection{Mesures de qualité}
+Pour des ventes $y_t$ et des prévisions $\hat y_t$ sur $n$ périodes, on utilise l'erreur absolue moyenne, la racine de l'erreur quadratique moyenne et le biais relatif :
+\begin{equation}
+  \mathrm{MAE}=\frac1n\sum_t|\hat y_t-y_t|,\qquad
+  \mathrm{RMSE}=\sqrt{\frac1n\sum_t(\hat y_t-y_t)^2},\qquad
+  \mathrm{biais}=\frac{\sum_t(\hat y_t-y_t)}{\sum_t y_t}
+  \label{eq:metriques}
+\end{equation}
+Une mesure isolée est difficile à juger. \mizan{} compare donc toujours l'erreur du modèle à celle d'une référence naïve, la moyenne des ventes passées : un modèle qui ne fait pas mieux que la moyenne n'a pas d'intérêt.
+
+\section{Apprentissage par renforcement}
+
+\subsection{Processus de décision markovien}
+Un agent interagit avec un environnement~\cite{sutton2018}. Au temps $t$, il observe un état $s_t$, choisit une action $a_t$, reçoit une récompense $r_t$ et arrive dans un nouvel état. Il cherche une politique $\pi$ qui maximise la somme actualisée des récompenses :
+\begin{equation}
+  J(\pi)=\mathbb{E}_\pi\!\left[\sum_{t\ge 0}\gamma^{t} r_t\right],\qquad 0<\gamma<1
+\end{equation}
+L'approvisionnement se prête bien à cette formulation : la décision du jour modifie le stock des jours suivants, et ses conséquences n'apparaissent qu'après le délai de livraison. La figure~\ref{fig:rl} présente la boucle d'interaction. Plusieurs travaux ont appliqué l'apprentissage profond à des problèmes de stock avec ventes perdues ; Gijsbrechts et al.~\cite{gijsbrechts2022} montrent qu'il peut approcher, voire égaler, de bonnes heuristiques, au prix d'un réglage soigné.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}
+  \node[bloc,minimum width=3.6cm,minimum height=1.1cm] (a) {\textbf{Agent}\\politique $\pi$};
+  \node[blocor,minimum width=4.4cm,minimum height=1.1cm,right=5.2cm of a] (e) {\textbf{Environnement}\\entrepôt simulé ou réel};
+  \draw[lien] (a.north east) to[bend left=14] node[above,font=\footnotesize]{action : quantité à commander} (e.north west);
+  \draw[lien] (e.south west) to[bend left=14] node[below,font=\footnotesize,align=center]{état : stock, commandes, demande, délais\\récompense : $-$ coût du jour} (a.south east);
+\end{tikzpicture}
+\caption{Boucle d'apprentissage par renforcement appliquée au stock}\label{fig:rl}
+\end{figure}
+
+\subsection{Méthodes fondées sur la valeur : Q-learning et DQN}
+Le Q-learning~\cite{watkins1992} estime la valeur $Q(s,a)$ d'une action dans un état, puis la corrige après chaque transition :
+\begin{equation}
+  Q(s_t,a_t)\leftarrow Q(s_t,a_t)+\eta\left[r_t+\gamma\max_{a}Q(s_{t+1},a)-Q(s_t,a_t)\right]
+\end{equation}
+Une table suffit lorsque les états sont peu nombreux. DQN~\cite{mnih2015} remplace cette table par un réseau de neurones. Deux mécanismes stabilisent l'apprentissage : une mémoire dans laquelle on tire des transitions passées au hasard, et un réseau cible mis à jour moins souvent.
+
+\subsection{Méthodes fondées sur la politique : REINFORCE et PPO}
+Les méthodes de gradient de politique ajustent directement les paramètres de $\pi$ dans la direction qui augmente la récompense. REINFORCE~\cite{williams1992} en est la forme la plus simple. PPO~\cite{schulman2017} limite l'ampleur de chaque mise à jour en bornant le rapport $\rho_t(\theta)$ entre la nouvelle et l'ancienne politique :
+\begin{equation}
+  L(\theta)=\mathbb{E}_t\!\left[\min\!\left(\rho_t(\theta)\hat A_t,\ \mathrm{clip}(\rho_t(\theta),1-\varepsilon,1+\varepsilon)\hat A_t\right)\right]
+\end{equation}
+où $\hat A_t$ estime l'avantage de l'action choisie. PPO est réputé stable et se prête bien à des simulations jouées en parallèle.
+
+\begin{table}[htbp]\centering\small
+\caption{Méthodes d'apprentissage par renforcement utilisées dans \mizan{}}\label{tab:rl-methodes}
+\begin{tabularx}{\textwidth}{@{}P{3.3cm}YP{4.3cm}@{}}
+\toprule
+\entete Méthode & Ce qu'elle apprend & Usage dans le projet\\
+\midrule
+Bandit $\varepsilon$-glouton & quelle stratégie de prévision croire & prévision\\
+REINFORCE & une quantité à prévoir selon la situation & prévision\\
+Q-learning tabulaire & la valeur d'un niveau de stock & calcul de Min et Max\\
+DQN & la valeur de chaque quantité à commander & décision quotidienne\\
+PPO & la politique de commande elle-même & décision quotidienne\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Du langage naturel au SQL}
+
+\subsection{Le problème Text-to-SQL}
+Traduire une question en SQL est un problème étudié de longue date, dont le jeu Spider~\cite{yu2018} constitue une référence. Les grands modèles de langue l'ont rendu accessible, mais ils se trompent parfois avec assurance : une requête peut être syntaxiquement correcte et répondre à une autre question. Dans une application d'entreprise, une réponse fausse présentée comme certaine est plus dangereuse qu'une absence de réponse.
+
+\subsection{Appel de fonctions ou génération libre}
+Deux approches existent. Avec la \textbf{génération libre}, le modèle écrit la requête. Il peut répondre à des questions imprévues, au risque d'erreurs. Avec l'\textbf{appel de fonctions}, il choisit dans un catalogue de requêtes écrites à l'avance et n'en remplit que les arguments. La requête est toujours correcte, mais le domaine couvert est limité. \copilot{} propose les deux, ainsi qu'une combinaison.
+
+\subsection{Sélection d'exemples et auto-cohérence}
+La génération s'améliore lorsque l'on fournit au modèle quelques exemples proches de la question. La proximité est mesurée ici par BM25~\cite{robertson2009}, une fonction de classement lexicale déterministe qui ne nécessite aucun modèle supplémentaire.
+
+L'\textbf{auto-cohérence}~\cite{wang2023} consiste à poser plusieurs fois la même question au modèle, avec une part de hasard, puis à retenir la réponse majoritaire. La taille de la majorité fournit aussi une mesure de confiance : si cinq tirages donnent cinq résultats différents, mieux vaut ne pas répondre.
+
+\subsection{Risques de sécurité}
+Exécuter du SQL écrit par un modèle revient à exécuter du code non fiable. Les principaux risques sont la modification des données, la lecture de tables interdites, le franchissement des limites entre sociétés, l'épuisement des ressources et l'injection d'instructions par la question elle-même. La réponse repose sur une défense en profondeur : droits minimaux dans la base, analyse de la requête et exécution bornée~\cite{owasp2025}.
+
+\section*{Conclusion}
+Ces notions se répondent : les formules de stock fournissent les références et l'unité des actions, la prévision alimente toutes les méthodes, l'apprentissage par renforcement traite la décision séquentielle, et l'auto-cohérence permet au copilote de reconnaître ses limites. Le chapitre suivant présente l'architecture qui les réunit.

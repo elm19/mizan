@@ -1,0 +1,118 @@
+\chapter{Intégration des modules et parcours utilisateur}
+\label{chap:integration}
+
+Les chapitres précédents ont présenté chaque module séparément. Celui-ci montre comment ils s'articulent entre eux et avec Odoo, puis suit un acheteur du début à la fin d'une décision.
+
+\section{Points de rencontre entre les deux modules}
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}
+  \node[blocgris,minimum width=13cm,minimum height=1cm] (odoo) at (0,0) {\textbf{Données d'Odoo} : ventes, stock, achats, nomenclatures, fournisseurs};
+  \node[bloc,minimum width=5.2cm,minimum height=1.5cm] (mz) at (-3.9,2.7) {\textbf{\mizan{}}\\prévoit, calcule, décide, commande};
+  \node[blocor,minimum width=5.2cm,minimum height=1.5cm] (cp) at (3.9,2.7) {\textbf{\copilot{}}\\répond, montre, explique};
+  \node[blocgris,minimum width=13cm] (u) at (0,5) {\textbf{Acheteur}};
+  \draw[lien,<->] (mz.south) -- node[note,left]{lit et commande} (mz.south|-odoo.north);
+  \draw[lien] (cp.south|-odoo.north) -- node[note,right]{lit seulement} (cp.south);
+  \draw[lien] (mz) -- node[note,above]{faits des modèles} (cp);
+  \draw[lien,<->] (mz.north|-u.south) -- node[note,left]{choisit, valide} (mz.north);
+  \draw[lien,<->] (cp.north|-u.south) -- node[note,right]{questionne} (cp.north);
+\end{tikzpicture}
+\caption{Relations entre l'acheteur, les deux modules et Odoo}\label{fig:relations}
+\end{figure}
+
+\subsection{L'explication des modèles}
+C'est le lien principal. \mizan{} conserve les résultats de chaque entraînement : précision, prévisions, coûts comparés, décisions et situations observées. \copilot{} les rassemble en un texte de \emph{faits} et les transmet au modèle de langue, qui les met en forme.
+
+Pour un agent, par exemple, les faits comprennent la description de ce qu'il observe, son verdict, le coût journalier de chaque politique et ses cinq dernières décisions. Le texte est limité à 15\,000~caractères et à douze périodes. Trois propriétés découlent de ce choix :
+\begin{itemize}
+  \item l'explication porte sur \textbf{le modèle réel de l'utilisateur}, et non sur l'algorithme en général ;
+  \item le modèle de langue ne calcule rien, ce qui limite les erreurs de chiffres ;
+  \item les faits sont lus avec les droits de l'utilisateur, qui ne peut donc pas contourner les accès.
+\end{itemize}
+
+\subsection{Une dépendance souple}
+\copilot{} ne déclare pas \mizan{} comme dépendance. Il vérifie à l'exécution que les modèles sont présents et lisibles :
+
+\begin{lstlisting}[style=python,caption={Accès facultatif aux modèles de \mizan{} (\texttt{explainer.py})},label=lst:souple]
+def _readable(self, model):
+    """The model of Odoo, or None if it is not installed or the user cannot read it."""
+    return self.env[model] if model in self.env and self.env[model].has_access("read") else None
+\end{lstlisting}
+
+Chaque module peut ainsi être installé seul. Si \mizan{} est absent, le copilote répond toujours aux questions sur les données et la liste des modèles reste simplement vide. Inversement, l'arrêt du service du copilote n'empêche aucune commande.
+
+\subsection{Les données produites par l'un, consultables par l'autre}
+Les commandes créées par les agents sont des commandes Odoo ordinaires. Une fois confirmées, elles apparaissent donc sans développement supplémentaire dans la vue des commandes en cours. C'est le cas de P00157 : l'acheteur peut demander au copilote ce qui reste à recevoir, ou ouvrir la fiche en écrivant \og commande P00157 \fg{}.
+
+\section{Intégration avec Odoo}
+
+\begin{table}[htbp]\centering\small
+\caption{Mécanismes standard d'Odoo réutilisés par le projet}\label{tab:integration}
+\begin{tabularx}{\textwidth}{@{}P{3.8cm}Y@{}}
+\toprule
+\entete Mécanisme & Utilisation\\
+\midrule
+Règles de stock & \mizan{} remplit le minimum et le maximum ; le planificateur d'Odoo les exécute\\
+Routes et fournisseurs & \code{stock.rule} choisit le fournisseur, le prix, le multiple et la date\\
+Achats & demandes de prix groupées, double validation respectée\\
+Nomenclatures & propagation de la demande et liste des composants manquants\\
+Tâches planifiées & recalculs, entraînements et décisions de la nuit\\
+Droits et sociétés & groupes, règles d'accès et filtrage par société\\
+API JSON-2 & consultation des fiches par le copilote\\
+OWL et Chart.js & tableaux de bord, dialogue d'entraînement, panneau\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+L'intégration apparaît aussi là où l'utilisateur travaille déjà. Un onglet \interface{Replenishment} est ajouté à la fiche du produit. Il présente la méthode choisie, son résultat, sa justification et son coût, sans obliger à ouvrir une autre application. Les commandes, elles, restent dans l'application Achats.
+
+\section{Scénario complet}
+
+Le scénario suivant s'appuie sur les données et les décisions présentées dans les chapitres précédents. Il concerne la tôle et le tube d'acier, fournis par Atlas Steel.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[etape/.style={bloc,text width=4cm,minimum height=1.75cm},node distance=7mm and 7mm]
+  \node[etape] (a) {\textbf{1. Prévoir}\\la demande des produits finis, convertie en tubes et en tôles};
+  \node[etape,right=of a] (b) {\textbf{2. Comparer}\\le coût estimé de chaque méthode, puis choisir};
+  \node[etape,right=of b] (c) {\textbf{3. Entraîner}\\un agent PPO dans le simulateur du produit};
+  \node[etape,below=of c,draw=mizanor,fill=mizanor!12] (d) {\textbf{4. Décider}\\80 tôles en stock, 25,5 par jour : commander 1\,360};
+  \node[etape,left=of d,draw=mizanor,fill=mizanor!12] (e) {\textbf{5. Commander}\\P00158 créée, montant au-dessus de la limite};
+  \node[etape,left=of e,draw=mizanor,fill=mizanor!12] (f) {\textbf{6. Contrôler}\\la demande de prix, avant de l'envoyer};
+  \node[etape,below=of f,fill=grisclair,draw=gris] (g) {\textbf{7. Questionner}\\fiabilité d'Atlas Steel, commandes en attente};
+  \node[etape,right=of g,fill=grisclair,draw=gris] (h) {\textbf{8. Comprendre}\\pourquoi l'agent a choisi cette quantité};
+  \draw[lien] (a)--(b);\draw[lien] (b)--(c);\draw[lien] (c)--(d);\draw[lien] (d)--(e);\draw[lien] (e)--(f);\draw[lien] (f)--(g);\draw[lien] (g)--(h);
+\end{tikzpicture}
+\caption{Parcours d'un acheteur, de la prévision à la compréhension}\label{fig:scenario}
+\end{figure}
+
+\paragraph{Étapes 1 à 3 : préparer.} \mizan{} prévoit les ventes de produits finis et en déduit la demande de tôles et de tubes. L'acheteur consulte le coût estimé des méthodes disponibles, puis confie ces deux composants à un agent PPO.
+
+\paragraph{Étapes 4 et 5 : décider.} La tâche de nuit lit le stock réel (80~tôles) et une demande d'environ 25,5 par jour. Le stock ne couvre que trois jours, alors qu'une livraison en prend sept. L'agent commande 1\,360~tôles. La quantité est jointe à celle des tubes sur la demande de prix P00158.
+
+\paragraph{Étape 6 : contrôler.} Le total dépasse la limite de confirmation automatique. La commande reste en brouillon et la décision indique pourquoi. L'acheteur garde le dernier mot : il peut modifier la quantité, confirmer ou annuler.
+
+\paragraph{Étapes 7 et 8 : vérifier et comprendre.} Avant de confirmer, l'acheteur ouvre \copilot{}. La question préremplie sur la fiabilité du fournisseur lui donne le taux de ponctualité et le retard moyen d'Atlas Steel. Il sélectionne ensuite l'agent de la tôle et demande une explication de ses décisions, rédigée à partir de la situation enregistrée la nuit même.
+
+Cet exemple montre la complémentarité des deux modules : \textbf{\mizan{} propose une action, \copilot{} donne les moyens de la juger}.
+
+\section{Apports de l'ensemble}
+
+\begin{table}[htbp]\centering\small
+\caption{Apport de chaque module selon la question de l'acheteur}\label{tab:apports}
+\begin{tabularx}{\textwidth}{@{}YP{3cm}P{1.8cm}P{3cm}@{}}
+\toprule
+\entete Question & Odoo seul & \mizan{} & \copilot{}\\
+\midrule
+Combien ai-je en stock ? & oui & -- & oui\\
+Combien vais-je vendre le mois prochain ? & -- & oui & --\\
+Quels minimum et maximum choisir ? & -- & oui & --\\
+Faut-il commander aujourd'hui, et combien ? & selon des seuils saisis & oui & --\\
+Cette méthode coûte-t-elle moins cher qu'une autre ? & -- & oui & --\\
+Quel fournisseur est le plus souvent en retard ? & rapport à construire & -- & oui\\
+Pourquoi cette quantité ? & -- & oui & oui, en langage courant\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section*{Conclusion}
+Les deux modules partagent les données d'Odoo, mais n'ont pas les mêmes pouvoirs : l'un peut commander, sous contrôle ; l'autre ne peut que lire. Leur dépendance souple permet de les utiliser séparément. Reste à établir si les décisions proposées sont réellement bonnes ; c'est l'objet du chapitre suivant.

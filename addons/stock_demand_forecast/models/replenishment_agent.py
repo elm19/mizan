@@ -284,7 +284,7 @@ class ReplenishmentAgent(models.Model):
         return bool(missing) and _(
             "The agents need Python libraries that are not installed on this server: %(libraries)s. "
             "Run Odoo with the image of the project (docker compose up -d --build), or install "
-            "requirements.txt. The rest of Mizan Buyer works without them.",
+            "requirements.txt. The rest of Mizan works without them.",
             libraries=', '.join(missing))
 
     @api.model

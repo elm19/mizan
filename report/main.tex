@@ -1,0 +1,35 @@
+% Rapport de projet IA513 -- ENSAM Meknès
+% Compilation : voir LISEZMOI.md (pdflatex + biber, ou « latexmk -pdf main.tex »)
+\documentclass[12pt,a4paper,oneside]{report}
+\input{preambule}
+
+\begin{document}
+\pagenumbering{roman}
+\input{preliminaires/page-de-garde}
+\input{preliminaires/remerciements}
+\input{preliminaires/resume}
+\input{preliminaires/listes}
+
+\cleardoublepage
+\pagenumbering{arabic}
+\input{chapitres/00-introduction}
+\input{chapitres/01-contexte}
+\input{chapitres/02-fondements}
+\input{chapitres/03-architecture}
+\input{chapitres/04-mizan-previsions}
+\input{chapitres/05-mizan-agents}
+\input{chapitres/06-mizan-copilot}
+\input{chapitres/07-integration}
+\input{chapitres/08-evaluation}
+\input{chapitres/09-conclusion}
+
+\nocite{odoodoc,postgresdoc,sqlglotdoc,fastapidoc}
+\printbibliography[heading=bibintoc,title={Bibliographie}]
+
+\appendix
+\renewcommand{\chaptername}{Annexe}
+\titleformat{\chapter}[display]{\normalfont\color{mizan}}{\Large\scshape Annexe~\thechapter}{6pt}{\Huge\bfseries\raggedright }[\vspace{4pt}{\color{mizanor}\titlerule[1.4pt]}]
+\input{annexes/a-installation}
+\input{annexes/b-dictionnaire}
+\input{annexes/c-parametres}
+\end{document}

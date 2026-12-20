@@ -1,5 +1,5 @@
 {
-    'name': 'Mizan Buyer',
+    'name': 'Mizan',
     'version': '1.12.0',
     'category': 'Supply Chain/Inventory',
     'sequence': 26,

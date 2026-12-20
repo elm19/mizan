@@ -1,0 +1,39 @@
+\chapter{Paramètres et interface du service}
+\label{ann:parametres}
+
+\begin{table}[H]\centering\small
+\caption{Paramètres par défaut de \mizan{}}
+\begin{tabularx}{\textwidth}{@{}P{5cm}Y@{}}
+\toprule
+\entete Paramètre & Valeur\\
+\midrule
+Coûts & stockage 20\,\% par an ; rupture 5,00 par unité ; commande 20,00\\
+Taux de service saisi & 95\,\% (bornes du calcul : 50\,\% à 99,9\,\%)\\
+Historique d'apprentissage & 36 mois ; validation sur les 20\,\% les plus récents\\
+Confirmation automatique & jusqu'à 1\,000 par commande\\
+Entraînements simultanés & 3\\
+PPO & \code{n_steps} 270, lots de 540, 8 passes, GAE 0,95, entropie 0,002, 16 environnements\\
+DQN & mémoire 120\,000, lots de 128, retours à 5 étapes, réseau cible mis à jour tous les 1\,000 pas, 4 environnements\\
+Communs aux deux agents & $\gamma=0{,}99$ ; épisodes de 180 jours ; 15 évaluations de 30 simulations\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]\centering\small
+\caption{Routes du service du copilote}
+\begin{tabularx}{\textwidth}{@{}P{4.6cm}Y@{}}
+\toprule
+\entete Route & Rôle\\
+\midrule
+\code{/health} & état du service et moteur actif\\
+\code{/v1/ask} & répondre à une question libre ou préremplie\\
+\code{/v1/context-questions} & questions préremplies d'un article ou d'un fournisseur\\
+\code{/v1/explain} & expliquer un modèle à partir des faits transmis\\
+\code{/v1/records} & consulter une fiche d'Odoo\\
+\code{/v1/feedback} & enregistrer un avis sur une réponse\\
+\code{/v1/views}, \code{/v1/moteurs} & vues lisibles et moteurs disponibles\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+{\raggedright\textbf{Catalogue de fonctions :} \code{ventes_total}, \code{classement_ventes}, \code{serie_ventes}, \code{comparaison_ventes}, \code{evolution_ventes}, \code{articles_livres}, \code{parts_ventes}, \code{commandes_en_cours}, \code{stock}, \code{retards_fournisseurs}, \code{performance_fournisseur}, \code{classement_fournisseurs}, \code{achats_total}, \code{prix_achat}, \code{commandes_achat}, \code{propositions}, \code{bilan_propositions} et \code{aucune_fonction}.\par}

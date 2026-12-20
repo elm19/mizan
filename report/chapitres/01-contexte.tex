@@ -1,0 +1,165 @@
+\chapter{Contexte, problématique et besoins}
+\label{chap:contexte}
+
+Ce chapitre situe le problème avant d'aborder la solution. Il décrit le fonctionnement du réapprovisionnement dans un ERP, les limites de ce fonctionnement, l'entreprise de démonstration sur laquelle le projet s'appuie, puis les besoins auxquels le système doit répondre.
+
+\section{L'approvisionnement dans un ERP}
+
+\subsection{Odoo et ses applications}
+Odoo est un ERP modulaire et libre. Chaque domaine de l'entreprise y correspond à une application : ventes, achats, stock, fabrication, facturation. Ces applications partagent une même base de données PostgreSQL, de sorte qu'une vente confirmée devient immédiatement visible dans le stock et peut déclencher un achat ou une fabrication. Un développeur étend Odoo en ajoutant un \emph{module} (ou \emph{add-on}), c'est-à-dire un dossier contenant des modèles Python, des vues XML, des droits d'accès et, au besoin, des composants d'interface.
+
+Ce projet s'appuie sur quatre applications standard : \interface{Sales} pour l'historique des ventes, \interface{Inventory} pour le stock et les règles de réapprovisionnement, \interface{Purchase} pour les fournisseurs et les commandes, et \interface{Manufacturing} pour les nomenclatures.
+
+\subsection{La règle de réapprovisionnement}
+Dans Odoo, le réapprovisionnement d'un produit est décrit par une \emph{règle} (modèle \code{stock.warehouse.orderpoint}). Elle contient une quantité minimale et une quantité maximale. Un planificateur compare régulièrement le stock prévisionnel au minimum ; s'il passe dessous, il déclenche un approvisionnement qui ramène le stock au maximum. C'est une politique \sS{} au sens de la théorie des stocks.
+
+Ce mécanisme est robuste et bien intégré : il choisit la route (achat ou fabrication), le fournisseur, le prix et la date prévue. Il a en revanche une faiblesse de fond : \textbf{il ne dit pas comment choisir le minimum et le maximum}.
+
+\section{Problématique}
+
+\subsection{Trois sources d'incertitude}
+\paragraph{La demande.} Elle croît, décroît, suit des saisons et des jours de la semaine. Un seuil correct en janvier peut être trop bas en octobre. Dans nos données, la demande de tube d'acier passe de 28 unités par jour en 2025 à 57 à la fin de l'année 2026, à la suite du lancement d'un nouveau produit (section~\ref{sec:analyse-produit}).
+
+\paragraph{Les délais.} Un fournisseur annonce un délai, mais livre rarement à la date promise. Dans notre base, l'un des trois fournisseurs annonce 10~jours et en met en moyenne 15,7. Une règle qui se fie à la promesse commande donc systématiquement trop tard.
+
+\paragraph{Les coûts.} Trois coûts s'opposent : conserver une unité en stock, manquer une unité demandée, passer une commande. Réduire l'un augmente en général l'un des deux autres. La figure~\ref{fig:balance} illustre cet équilibre.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[node distance=6mm]
+  \node[bloc,minimum width=3.6cm] (st) {\textbf{Stockage}\\capital et place immobilisés};
+  \node[blocor,minimum width=3.6cm,right=of st] (ru) {\textbf{Rupture}\\ventes perdues, atelier arrêté};
+  \node[blocgris,minimum width=3.6cm,right=of ru] (co) {\textbf{Commande}\\administration, transport};
+  \node[note,below=3mm of st] {augmente avec\\des commandes plus grosses};
+  \node[note,below=3mm of ru] {augmente avec\\des stocks plus bas};
+  \node[note,below=3mm of co] {augmente avec\\des commandes plus fréquentes};
+\end{tikzpicture}
+\caption{Les trois coûts que l'approvisionnement doit équilibrer}\label{fig:balance}
+\end{figure}
+
+\subsection{Une difficulté d'accès à l'information}
+Même lorsque les données existent, les exploiter demande du temps. Savoir quel fournisseur est le plus souvent en retard, ou combien de jours de vente le stock d'un article couvre, suppose de connaître la structure de la base ou de construire un rapport. L'acheteur se fie alors à son expérience, faute d'obtenir une réponse rapide. C'est à cette difficulté que répond le second module.
+
+\section{Cas d'étude}
+
+Le projet porte sur les données d'une entreprise de démonstration qui fabrique et vend du mobilier de bureau. Ces données ont été \emph{générées} : elles reproduisent une croissance, des saisons, des jours creux et des retards, mais ne proviennent pas d'une entreprise réelle. Ce point est rappelé parmi les limites au chapitre~\ref{chap:evaluation}.
+
+\begin{table}[htbp]\centering\small
+\caption{Contenu de la base étudiée (relevé du 20~décembre 2026)}\label{tab:donnees}
+\begin{tabularx}{0.95\textwidth}{@{}Yr@{\hspace{1cm}}Yr@{}}
+\toprule
+\entete Objet & Nombre & Objet & Nombre\\
+\midrule
+Produits & 23 & Commandes de vente & 2\,055 \\
+\quad dont composants achetés & 10 & Lignes de vente & 7\,218 \\
+\quad dont produits finis fabriqués & 10 & Commandes d'achat & 157 \\
+Nomenclatures & 11 & Lignes d'achat & 520 \\
+Lignes de nomenclature & 29 & Mouvements de stock & 1\,475 \\
+Fournisseurs & 3 & Règles de réapprovisionnement & 20 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Les ventes s'étendent du 19~décembre 2023 au 17~décembre 2026, soit trois ans. Les vingt-trois produits se répartissent en dix composants achetés, dix produits finis fabriqués à partir de ces composants, un produit semi-fini (le châssis de chaise) et deux produits frais à durée de vie courte, ajoutés pour éprouver la gestion des périssables.
+
+\subsection{Une structure à plusieurs niveaux}
+La demande d'un composant ne se lit pas directement dans les ventes, puisqu'il n'est jamais vendu seul. Elle dépend de tous les produits qui le contiennent, parfois à travers un semi-fini. La figure~\ref{fig:bom} donne l'exemple du tube d'acier : il entre dans le châssis de chaise, lui-même monté dans la chaise ergonomique, et directement dans le bras double écran.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[level distance=1.5cm]
+  \node[bloc] (chair) at (0,0) {Chaise ergonomique};
+  \node[bloc] (arm) at (6.2,0) {Bras double écran};
+  \node[blocgris] (frame) at (0,-1.7) {Châssis de chaise\\(semi-fini)};
+  \node[blocor] (tube) at (3.1,-3.5) {\textbf{Tube d'acier}\\(acheté)};
+  \draw[lien] (frame) -- node[note,left]{$\times 1$} (chair);
+  \draw[lien] (tube) -- node[note,below left]{$\times 4$} (frame);
+  \draw[lien] (tube) -- node[note,right=2mm]{$\times 3$} (arm);
+  \node[note,align=left,anchor=west] at (7.6,-2.6) {Demande de tubes :\\$4 \times$ chaises $+\ 3 \times$ bras};
+\end{tikzpicture}
+\caption{Nomenclature à plusieurs niveaux : la demande de tube d'acier}\label{fig:bom}
+\end{figure}
+
+\subsection{Les fournisseurs}
+Trois fournisseurs livrent les dix composants. Le tableau~\ref{tab:fournisseurs} compare leur délai annoncé à leur délai observé. La différence explique une bonne partie des résultats du chapitre~\ref{chap:evaluation}.
+
+\begin{table}[htbp]\centering\small
+\caption{Délais annoncés et observés des fournisseurs}\label{tab:fournisseurs}
+\begin{tabular}{@{}lrrrrl@{}}
+\toprule
+\entete Fournisseur & Annoncé & Observé & Écart-type & Lignes & Composants\\
+\midrule
+Atlas Steel & 7 j & 7,1 j & 0,7 j & 204 & acier (4 composants)\\
+Bamboo Trading & 14 j & 15,1 j & 7,3 j & 156 & panneau, coussin, abat-jour\\
+Global Parts & 10 j & 15,7 j & 6,7 j & 156 & vis, serrure, module LED\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Expression des besoins}
+
+\subsection{Acteurs}
+Deux profils principaux utilisent le système. L'\textbf{acheteur} consulte les prévisions, choisit une méthode pour chaque produit, valide ou refuse les commandes proposées et interroge le copilote. Le \textbf{responsable} règle les paramètres, les coûts et les modèles, entraîne les agents et administre le copilote. Le planificateur d'Odoo joue le rôle d'un troisième acteur, automatique, qui lance les calculs périodiques. La figure~\ref{fig:usecase} résume les cas d'utilisation.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[uc/.style={draw=mizan,fill=white,ellipse,font=\footnotesize,align=center,inner sep=2pt,minimum width=4.5cm,minimum height=8mm},
+ act/.style={font=\small\bfseries,align=center,text=mizan}]
+  \node[act] (ach) at (-5.6,-1.5) {Acheteur};
+  \node[act] (resp) at (5.9,-1.6) {Responsable};
+  \node[act] (cron) at (5.9,-5.3) {Tâches\\planifiées};
+  \node[uc] (u1) at (0,0) {Consulter les prévisions};
+  \node[uc] (u2) at (0,-1.05) {Choisir une méthode par produit};
+  \node[uc] (u3) at (0,-2.1) {Valider ou refuser une commande};
+  \node[uc] (u4) at (0,-3.15) {Interroger le copilote};
+  \node[uc] (u5) at (0,-4.2) {Régler coûts, modèles, moteurs};
+  \node[uc] (u6) at (0,-5.25) {Entraîner modèles et agents};
+  \node[uc] (u7) at (0,-6.3) {Recalculer, décider, commander};
+  \begin{scope}[on background layer]\node[zone,fit=(u1)(u7),inner sep=10pt,label={[note]above:Système Mizan}] {};\end{scope}
+  \foreach \u in {u1,u2,u3,u4} \draw[gris] (ach) -- (\u.west);
+  \foreach \u in {u2,u4,u5,u6} \draw[gris] (resp) -- (\u.east);
+  \foreach \u in {u6,u7} \draw[gris] (cron) -- (\u.east);
+\end{tikzpicture}
+\caption{Principaux cas d'utilisation du système}\label{fig:usecase}
+\end{figure}
+
+\subsection{Besoins fonctionnels}
+\begin{table}[H]\centering\small
+\caption{Besoins fonctionnels et chapitre qui y répond}\label{tab:besoins}
+\begin{tabularx}{\textwidth}{@{}lYl@{}}
+\toprule
+\entete N\textsuperscript{o} & Besoin & Réponse\\
+\midrule
+BF1 & Prévoir la demande de chaque produit, et dire à quel point la prévision est fiable & Chap.~\ref{chap:previsions}\\
+BF2 & Déduire la demande des composants à partir des nomenclatures & Chap.~\ref{chap:previsions}\\
+BF3 & Calculer le minimum et le maximum à partir des ventes, des coûts et des délais réels & Chap.~\ref{chap:previsions}\\
+BF4 & Proposer chaque jour une quantité à commander, sans seuil fixe & Chap.~\ref{chap:agents}\\
+BF5 & Transformer une décision en commande Odoo, avec validation humaine & Chap.~\ref{chap:agents}\\
+BF6 & Comparer les méthodes sur un même critère de coût et recommander la plus simple qui convient & Chap.~\ref{chap:agents}, \ref{chap:evaluation}\\
+BF7 & Répondre à une question en langage naturel sur les achats, les ventes et le stock & Chap.~\ref{chap:copilot}\\
+BF8 & Expliquer un modèle entraîné dans un langage accessible & Chap.~\ref{chap:copilot}, \ref{chap:integration}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Besoins non fonctionnels}
+\begin{itemize}
+  \item \textbf{Contrôle humain.} Aucune commande importante ne part sans l'accord d'une personne. Le mode automatique est un choix explicite, produit par produit.
+  \item \textbf{Explicabilité.} Chaque quantité proposée est accompagnée de ce qui l'a produite : demande, délai, coût, état observé.
+  \item \textbf{Disponibilité.} Un entraînement de plusieurs dizaines de secondes ne doit jamais bloquer l'ERP.
+  \item \textbf{Sécurité.} Le copilote ne peut ni modifier la base, ni lire une société à laquelle l'utilisateur n'a pas accès.
+  \item \textbf{Traçabilité.} Les décisions des agents et les réponses du copilote sont enregistrées.
+  \item \textbf{Intégration.} Le système réutilise les mécanismes standard d'Odoo au lieu de les contourner.
+  \item \textbf{Reproductibilité.} L'environnement est décrit par des fichiers de configuration, et les versions des bibliothèques sont figées.
+\end{itemize}
+
+\section{Démarche suivie}
+Le travail a progressé par étapes, chacune utilisable en elle-même :
+\begin{enumerate}
+  \item prévision de la demande et calcul des niveaux minimum et maximum ;
+  \item collecte des données de réapprovisionnement : demande par jour, délais observés, coûts ;
+  \item simulateur, agents DQN et PPO, puis évaluation sur une période tenue secrète ;
+  \item passage de la décision à la commande réelle, avec validation ou automatisation ;
+  \item réunion des deux parties en une seule application, et comparaison de toutes les méthodes ;
+  \item ajout du copilote et de ses explications.
+\end{enumerate}
+
+\section*{Conclusion}
+Le besoin est clair : remplacer des seuils figés par des décisions fondées sur la demande, les délais et les coûts réels, sans retirer la main à l'acheteur, et rendre les données accessibles en langage courant. Le chapitre suivant rappelle les outils théoriques mobilisés pour y répondre.
