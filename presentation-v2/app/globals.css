@@ -1,0 +1,79 @@
+@import "tailwindcss";
+
+/* Every colour and slide text size lives here. Slides only use these tokens. */
+@theme {
+  --color-teal: #0f5f6b;
+  --color-teal-bright: #00809c;
+  --color-teal-mid: #c5dcdf;
+  --color-teal-pale: #e6f1f2;
+  --color-gold: #c98a1b;
+  --color-gold-deep: #b97a0e;
+  --color-gold-light: #e5ae4a;
+  --color-gold-pale: #fbf3e4;
+  --color-ink: #16292e;
+  --color-muted: #566870;
+  --color-line: #d3dddf;
+  --color-wire: #6e848a;
+  --color-context: #9aa9ae;
+  --color-night: #0d1e22;
+
+  --font-sans: var(--font-archivo), "Segoe UI", Helvetica, Arial, sans-serif;
+  --font-arabic: "Segoe UI", "Noto Naskh Arabic", "Geeza Pro", Arial, sans-serif;
+
+  /* Sizes are in canvas pixels (the canvas is 1600 x 900, then scaled). */
+  --text-title: 46px;
+  --text-title--line-height: 1.14;
+  --text-lead: 29px;
+  --text-lead--line-height: 1.3;
+  --text-copy: 25px;
+  --text-copy--line-height: 1.36;
+  --text-note: 22px;
+  --text-note--line-height: 1.4;
+
+  --animate-flow: flow 2.6s linear infinite;
+  --animate-cell: cell 0.45s ease-out both;
+  --animate-drop: drop 0.5s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+  --animate-found: cell 0.45s ease-out both, found 2.4s ease-in-out infinite;
+}
+
+@keyframes flow {
+  0% { stroke-dashoffset: 0; opacity: 0; }
+  12%, 88% { opacity: 1; }
+  100% { stroke-dashoffset: -100; opacity: 0; }
+}
+@keyframes cell {
+  from { opacity: 0; }
+}
+@keyframes drop {
+  from { opacity: 0; transform: translateY(-60px); }
+}
+@keyframes found {
+  0%, 100% { fill: var(--color-gold); }
+  50% { fill: var(--color-gold-light); }
+}
+
+@layer base {
+  html, body { height: 100%; }
+  body { font-family: var(--font-sans); color: var(--color-ink); }
+  button { cursor: pointer; }
+  svg text { font-family: inherit; }
+}
+
+@utility wide {
+  font-stretch: 112%;
+  letter-spacing: -0.015em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-flow { animation: none; opacity: 0; }
+  .animate-found { animation: none; fill: var(--color-gold); }
+  .animate-cell, .animate-drop { animation: none; }
+}
+
+/* The /print route: one page per slide, with the speech underneath. */
+@page { size: 1600px 1360px; margin: 0; }
+@media print {
+  * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .animate-flow { animation: none; opacity: 0; }
+  .animate-found { animation: none; fill: var(--color-gold); }
+}
